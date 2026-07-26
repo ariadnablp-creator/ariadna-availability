@@ -30,6 +30,10 @@ select:focus,input:focus,textarea:focus{outline:none;border-color:var(--teal)}
 .weekbtns{display:flex;gap:8px;flex-wrap:wrap}
 .weekbtns button{border:1.5px solid #E2E2E2;background:#fff;border-radius:10px;padding:9px 16px;font-weight:700;font-size:13.5px;cursor:pointer}
 .weekbtns button.on{background:var(--charcoal);color:#fff;border-color:var(--charcoal)}
+.tabs{display:flex;gap:8px;margin-top:16px}
+.tab{font-family:'Rubik';font-weight:700;font-size:14px;border:1.5px solid #E2E2E2;border-radius:999px;padding:9px 20px;cursor:pointer;background:#fff;color:#555}
+.tab.on{background:var(--orange);color:#fff;border-color:var(--orange)}
+#c_preview{background:#fafafa}
 table{width:100%;border-collapse:collapse;margin-top:8px}
 th,td{padding:8px;text-align:right;border-bottom:1px solid #F0F0F0;font-size:13.5px;vertical-align:middle}
 thead th{background:var(--charcoal);color:#fff;font-weight:600;font-size:12.5px}
@@ -132,6 +136,12 @@ async function renderApp(){
      <button class="btn ghost sm" id="logout">יציאה</button>
    </div>
 
+   <div class="tabs">
+     <button class="tab on" data-v="avail">זמינות מורים</button>
+     <button class="tab" data-v="cert">אישורים</button>
+   </div>
+
+   <div id="view-avail">
    <div class="card">
      <h2>שבוע לתצוגה ולדוחות</h2>
      <div class="sub" style="margin-top:0;margin-bottom:10px">בוחר על איזה שבוע מציגים חורים ושולחים דוחות. הלוז הקבוע למטה חל על כל שבוע.</div>
@@ -183,9 +193,13 @@ async function renderApp(){
      <textarea class="note-ta" id="newnote" placeholder="כתבו הערה חדשה..." style="margin-top:8px"></textarea>
      <div style="margin-top:8px"><button class="btn g sm" id="addnote">הוספת הערה</button></div>
    </div>
+   </div>
+
+   <div id="view-cert" style="display:none"></div>
   </div>`;
 
   document.getElementById("logout").onclick=async()=>{await sb.auth.signOut();EMAIL="";renderLogin();};
+  setupTabs();
   if(!TEACHERS.length){const{data}=await sb.from("teachers").select("id,name,subjects").eq("active",true).order("name");TEACHERS=data||[];}
   renderWeekBtns(); renderTeacherSelect(); await loadEditor(); await loadFilled(); await loadNotes(); setupSend(); loadFindings(false);
   document.getElementById("refreshfind").onclick=()=>loadFindings(true);
@@ -353,6 +367,83 @@ async function loadNotes(){
     const {error}=await sb.from("notes").insert({week_start:WEEK,text:t,created_by:EMAIL});
     if(error){toast("שגיאה: "+error.message,true);return;}
     document.getElementById("newnote").value="";toast("נוסף ✓");loadNotes();
+  };
+}
+
+/* ---------- אישורים ---------- */
+function setupTabs(){
+  let certInit=false;
+  document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{
+    document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x===b));
+    const v=b.dataset.v;
+    document.getElementById("view-avail").style.display = v==="avail"?"":"none";
+    document.getElementById("view-cert").style.display  = v==="cert"?"":"none";
+    if(v==="cert" && !certInit){certInit=true;renderCertificates();}
+  });
+}
+function cval(id){return (document.getElementById(id).value||"").trim();}
+function todayHe(){const d=new Date();return pad(d.getDate())+"/"+pad(d.getMonth()+1)+"/"+d.getFullYear();}
+function certEmailHtml(lang,name){
+  const wrap=(dir,align,inner)=>`<div style="background:#f4f4f4;padding:20px 0"><div style="max-width:600px;margin:0 auto;background:#fff;border-radius:10px;overflow:hidden;font-family:Arial,sans-serif"><div style="text-align:center;padding:22px 20px 14px;border-bottom:4px solid #E8721C"><img src="cid:logo" width="170" style="height:auto"></div><div style="padding:26px 32px;direction:${dir};text-align:${align};color:#1a1a1a;font-size:15px;line-height:1.7">${inner}</div><div style="padding:16px 32px 24px;border-top:1px solid #eee;font-size:12px;color:#999;direction:${dir};text-align:${align}">מרכז אריאדנה · רוטשילד 28, ראשון לציון · 054-805-2281 · info@ariadnacenter.com</div></div></div>`;
+  if(lang==="ru") return wrap("ltr","left",`<p style="font-weight:bold;color:#E8721C">Здравствуйте!</p><p>Во вложении справка об обучении. Документ подписан и готов к предъявлению в любую уполномоченную инстанцию.</p><p>С уважением,<br>Команда центра «Ариадна»</p>`);
+  return wrap("rtl","right",`<p style="font-weight:bold;color:#E8721C">שלום,</p><p>מצורף אישור הלימודים של ${esc(name)}, חתום ומוכן להצגה בפני כל גורם מוסמך.</p><p>בברכה,<br>צוות מרכז אריאדנה</p>`);
+}
+function renderCertificates(){
+  const el=document.getElementById("view-cert");
+  el.innerHTML=`
+   <div class="card">
+     <h2>הפקת אישור לימודים</h2>
+     <div class="sub" style="margin-top:0;margin-bottom:12px">ממלאים טלפון הורה ושם התלמיד/ה. המערכת שולפת את השיעורים ומכינה טיוטה. בודקים ושולחים להורה. (אישורי קבלה, בקרוב)</div>
+     <div class="row">
+       <div style="flex:1;min-width:200px"><label>טלפון הורה</label><input id="c_phone" type="text" placeholder="05XXXXXXXX"></div>
+       <div style="flex:1;min-width:200px"><label>שם התלמיד/ה (לפי תעודה)</label><input id="c_student" type="text"></div>
+     </div>
+     <div class="row">
+       <div style="flex:1;min-width:150px"><label>ת"ז התלמיד/ה</label><input id="c_id" type="text" placeholder="חובה"></div>
+       <div style="flex:1;min-width:200px"><label>למי מיועד</label><input id="c_recipient" type="text" value="לכל המעוניין"></div>
+       <div style="min-width:150px"><label>שפת מייל להורה</label><select id="c_lang"><option value="he">עברית</option><option value="ru">רוסית</option></select></div>
+     </div>
+     <button class="btn" id="c_draft">צור טיוטה</button>
+     <div class="sub" id="c_status" style="margin-top:10px"></div>
+   </div>
+   <div class="card" id="c_result" style="display:none">
+     <h2>טיוטה לבדיקה</h2>
+     <div id="c_summary" class="sub" style="margin-top:0"></div>
+     <iframe id="c_preview" title="preview" style="width:100%;height:540px;border:1px solid #eee;border-radius:10px;margin-top:10px"></iframe>
+     <div class="row" style="margin-top:14px">
+       <div style="flex:1;min-width:240px"><label>מייל הורה (לשליחה)</label><input id="c_email" type="email"></div>
+     </div>
+     <button class="btn g" id="c_send">שלח להורה</button>
+     <div class="sub" id="c_sendstatus" style="margin-top:10px"></div>
+   </div>`;
+  let DRAFT=null, ACCOUNT=null;
+  document.getElementById("c_draft").onclick=async()=>{
+    const phone=cval("c_phone"), student=cval("c_student"), id=cval("c_id");
+    if(!phone||!student){toast("טלפון הורה ושם התלמיד/ה חובה",true);return;}
+    if(!id){toast('ת"ז חובה לאישור',true);return;}
+    const st=document.getElementById("c_status"), btn=document.getElementById("c_draft");
+    btn.disabled=true; st.textContent="⏳ מכין טיוטה, שולף שיעורים...";
+    const {data,error}=await sb.functions.invoke("certificates",{body:{action:"draft_study",parent_phone:phone,student_name:student,student_id:id,recipient:cval("c_recipient")||"לכל המעוניין",date:todayHe()}});
+    btn.disabled=false;
+    if(error||(data&&data.error)){st.textContent="שגיאה: "+((data&&data.error)||(error&&error.message)||"");toast("שגיאה",true);return;}
+    DRAFT=data.draft; ACCOUNT=data.parent||null;
+    const s=data.summary;
+    document.getElementById("c_summary").innerHTML="תקופה: "+s.from+" עד "+s.to+" · סה\"כ "+s.total+" שיעורים · "+s.bySubject.map(x=>esc(x.subject)+" ("+x.n+")").join(", ");
+    document.getElementById("c_preview").src="data:application/pdf;base64,"+data.pdf_base64;
+    document.getElementById("c_email").value=(ACCOUNT&&ACCOUNT.email)?ACCOUNT.email:"";
+    document.getElementById("c_result").style.display="";
+    st.textContent="✓ טיוטה מוכנה, בדקו למטה"+((ACCOUNT&&ACCOUNT.name)?(" · הורה: "+esc(ACCOUNT.name)):"");
+    document.getElementById("c_result").scrollIntoView({behavior:"smooth"});
+  };
+  document.getElementById("c_send").onclick=async()=>{
+    if(!DRAFT){toast("צרו טיוטה קודם",true);return;}
+    const to=cval("c_email"); if(!to){toast("חסר מייל הורה",true);return;}
+    const lang=cval("c_lang"), st=document.getElementById("c_sendstatus"), btn=document.getElementById("c_send");
+    btn.disabled=true; st.textContent="⏳ שולח להורה...";
+    const {data,error}=await sb.functions.invoke("certificates",{body:{action:"send_study",draft:DRAFT,to,account_id:ACCOUNT?ACCOUNT.id:null,subject:lang==="ru"?"Справка об обучении, центр Ариадна":"אישור לימודים, מרכז אריאדנה",email_html:certEmailHtml(lang,DRAFT.studentName)}});
+    btn.disabled=false;
+    if(error||(data&&data.error)){st.textContent="שגיאה: "+((data&&data.error)||(error&&error.message)||"");toast("שגיאה",true);return;}
+    st.textContent="✅ נשלח להורה ("+esc(to)+") ותועד ב-CRM."; toast("נשלח ✓");
   };
 }
 
