@@ -60,6 +60,30 @@ th:first-child{border-radius:0 8px 0 0}th:last-child{border-radius:8px 0 0 0}
 .fout{background:#FFF1E6;border:1px solid #F3D5BC;border-radius:7px;padding:2px 7px;white-space:nowrap}
 .fpark{background:#F6F6F6;border:1px solid #E6E6E6;border-radius:999px;padding:2px 9px;white-space:nowrap}
 .fpark i{font-style:normal;color:#aaa;font-size:10px;margin-right:4px}
+.fwarn{background:#FFF7EF;border:1px solid #F0DCC8;border-radius:10px;padding:9px 13px;font-size:12.5px;margin-bottom:12px;line-height:1.8}
+.fmuted{font-size:12px;color:#999;margin-bottom:10px}
+.ttwrap{overflow-x:auto;margin-top:8px}
+.tt{display:grid;grid-template-columns:44px repeat(6,minmax(0,1fr));min-width:540px;border:1px solid #EEE;border-radius:10px;overflow:hidden;background:#fff}
+.tt-h{background:#FAFAFA;border-bottom:1px solid #EEE;text-align:center;font-size:12px;font-weight:700;padding:5px 2px;line-height:1.3}
+.tt-h small{display:block;font-weight:500;color:#999;font-size:11px}
+.tt-t{position:relative;background:#FAFAFA}
+.tt-t span{position:absolute;right:4px;font-size:10.5px;color:#999;transform:translateY(-50%)}
+.tt-c{position:relative;border-right:1px solid #F0F0F0}
+.tt-hole{position:absolute;left:3px;right:3px;background:#DDF4F3;border:1.5px solid var(--teal);border-radius:7px;padding:2px 5px;
+ overflow:hidden;font-size:11px;line-height:1.35;color:#16706F}
+.tt-hole b{display:block;font-weight:700;color:#0F5958}
+.tt-off{position:absolute;inset:0;background:repeating-linear-gradient(135deg,#F3F3F3 0,#F3F3F3 8px,#EAEAEA 8px,#EAEAEA 16px);
+ display:flex;align-items:center;justify-content:center;text-align:center;font-size:11.5px;font-weight:700;color:#777;padding:4px}
+.optlist{margin-top:10px;border-top:1px dashed #E6E6E6;padding-top:8px}
+.optlist .ot{font-size:12.5px;font-weight:700;color:#555;margin-bottom:4px}
+.optrow{font-size:12.5px;line-height:1.9;margin-bottom:3px}
+.optrow .when{font-weight:700;color:#1d8a89;margin-left:6px;white-space:nowrap}
+.optrow .nofit{font-size:11.5px;color:#999;margin-right:4px}
+.morebtn{background:none;border:none;color:var(--teal);font-weight:700;font-size:12px;cursor:pointer;padding:0 4px}
+.citem{display:flex;align-items:flex-start;gap:10px;background:#F0F8F8;border:1px solid #CDEBEA;border-radius:10px;padding:8px 12px;margin-bottom:7px}
+.citem .notex{color:var(--red);font-weight:800;font-size:18px;cursor:pointer;line-height:1;flex-shrink:0}
+.citem .cbody{flex:1;font-size:13.5px}
+.citem .cmeta{font-size:11px;color:#aaa;margin-top:2px}
 .toast{position:fixed;bottom:20px;right:20px;background:var(--charcoal);color:#fff;padding:12px 20px;border-radius:12px;
  font-weight:600;font-size:14px;opacity:0;transform:translateY(10px);transition:.25s;z-index:99}
 .toast.show{opacity:1;transform:none} .toast.err{background:var(--red)}
@@ -95,7 +119,7 @@ th:first-child{border-radius:0 8px 0 0}th:last-child{border-radius:8px 0 0 0}
 .amt{white-space:nowrap;font-weight:600;direction:ltr;text-align:right}
 .acts{display:flex;gap:6px;flex-wrap:wrap}
 .warn{background:#FFF7EF;border:1px solid #F0DCC8;border-radius:10px;padding:9px 13px;font-size:12.5px;margin-top:10px;line-height:1.7}
-@media(max-width:600px){.win-time{width:88px}.win-day{width:96px}.hd h1{font-size:18px}}
+@media(max-width:600px){.win-time{width:88px}.win-day{width:96px}.hd h1{font-size:18px}.tt{min-width:420px}.fteacher{padding:10px 9px}}
 </style>
 </head>
 <body>
@@ -180,6 +204,23 @@ async function renderApp(){
    </div>
 
    <div class="card">
+     <h2>תנאים לתלמידים</h2>
+     <div class="sub" style="margin-top:0;margin-bottom:12px">תלמיד עם תנאי לא יוצע לחור שסותר אותו, לא כאן ולא בדוח הגרפי שנשלח במייל. למשל: לא יכול בימי שלישי, או לא לפני 16:00.</div>
+     <div class="row">
+       <div style="flex:1;min-width:190px"><label>תלמיד/ה</label><input type="text" id="c2_student" list="c2_students" placeholder="הקלידו או בחרו מהרשימה" autocomplete="off"><datalist id="c2_students"></datalist></div>
+       <div style="min-width:120px"><label>יום</label><select id="c2_day"><option value="*">כל יום</option><option value="Sun">ראשון</option><option value="Mon">שני</option><option value="Tue">שלישי</option><option value="Wed">רביעי</option><option value="Thu">חמישי</option><option value="Fri">שישי</option></select></div>
+       <div style="min-width:130px"><label>שעות</label><select id="c2_mode"><option value="all">כל היום</option><option value="before">לא לפני שעה</option><option value="after">לא אחרי שעה</option><option value="between">לא בין שעות</option></select></div>
+       <div id="c2_t1w" style="display:none;width:110px"><label id="c2_t1l">שעה</label><input type="time" id="c2_t1" value="16:00"></div>
+       <div id="c2_t2w" style="display:none;width:110px"><label>עד</label><input type="time" id="c2_t2" value="18:00"></div>
+     </div>
+     <div class="row">
+       <div style="flex:1;min-width:220px"><label>הערה (לא חובה)</label><input type="text" id="c2_note" placeholder="למשל: חוג כדורגל בשלישי"></div>
+       <button class="btn g sm" id="c2_add">הוספת תנאי</button>
+     </div>
+     <div id="c2_list" style="margin-top:6px"></div>
+   </div>
+
+   <div class="card">
      <h2>לוז קבוע של מורה</h2>
      <div class="sub" style="margin-top:0;margin-bottom:12px">הלוז הקבוע חל על <b>כל שבוע</b>. מזינים פעם אחת. חריגה לשבוע מסוים? כתבו בהערות ואעדכן.</div>
      <div class="row">
@@ -223,7 +264,8 @@ async function renderApp(){
   document.getElementById("logout").onclick=async()=>{await sb.auth.signOut();EMAIL="";renderLogin();};
   setupTabs();
   if(!TEACHERS.length){const{data}=await sb.from("teachers").select("id,name,subjects").eq("active",true).order("name");TEACHERS=data||[];}
-  renderWeekBtns(); renderTeacherSelect(); await loadEditor(); await loadFilled(); await loadNotes(); setupSend(); loadFindings(false);
+  renderWeekBtns(); renderTeacherSelect(); await loadEditor(); await loadFilled(); await loadNotes(); setupSend();
+  setupConstraints(); await loadConstraints(); loadFindings(false);
   document.getElementById("refreshfind").onclick=()=>loadFindings(true);
 }
 
@@ -251,7 +293,36 @@ async function loadFindings(force){
   renderFindings(data.data,data.generated_at);
 }
 
+/* ---------- תצוגת חורים כמערכת שבועית (30/11/2026) ----------
+   כל מורה: מערכת ראשון-שישי. משבצת צבועה = חור (זמן פנוי בתוך הזמינות). שיעור = כלום.
+   יום חופש = עמודה אפורה, בלי חורים. מתחת: לכל חור, תלמידי החנייה שמתאימים לו לפי התנאים. */
+let LAST_FIND=null;            // {d,gen} האחרון שצויר, כדי לצייר מחדש מיד כשמוסיפים תנאי
+let CONSTRAINTS=[];            // student_constraints; null = לא נטענו, ואז לא מציעים אף תלמיד
+const MIN_FIT=60;              // כמו MIN_GAP ב-gaps_conflicts.py
+function tMin(t){const p=String(t||"").split(":");return p.length<2?null:(+p[0])*60+(+p[1]);}
+function tStr(m){return pad(Math.floor(m/60))+":"+pad(m%60);}
+function nName(s){return String(s||"").trim().split(/\s+/).join(" ");}
+function ddmm(iso){const d=new Date(iso+"T12:00:00");return pad(d.getDate())+"."+pad(d.getMonth()+1);}
+function creatorToIso(s){const M={Jan:"01",Feb:"02",Mar:"03",Apr:"04",May:"05",Jun:"06",Jul:"07",Aug:"08",Sep:"09",Oct:"10",Nov:"11",Dec:"12"};
+  const p=String(s||"").split("-");return p.length===3?p[2]+"-"+(M[p[1]]||p[1])+"-"+p[0]:"";}
+function consFor(student,day){const n=nName(student);return (CONSTRAINTS||[]).filter(c=>nName(c.student)===n&&(c.day==="*"||c.day===day));}
+// אותו חישוב כמו student_fits בפייתון: האם בתוך החור יש רצף של שעה שהתלמיד יכול בו
+function fits(student,day,from,to){
+  const a=tMin(from),b=tMin(to),need=Math.min(MIN_FIT,b-a);let free=[[a,b]];
+  consFor(student,day).forEach(c=>{const ca=c.from_time?tMin(c.from_time):0,cb=c.to_time?tMin(c.to_time):1440;const nx=[];
+    free.forEach(([s,e])=>{if(cb<=s||ca>=e){nx.push([s,e]);return;} if(ca>s)nx.push([s,ca]); if(cb<e)nx.push([cb,e]);});free=nx;});
+  return free.some(([s,e])=>e-s>=need);
+}
+function consText(c){
+  const d=c.day==="*"?"בכל יום":("ב"+(DAYHE[c.day]||c.day));
+  if(!c.from_time) return c.day==="*"?"לא יכול/ה בכלל":"לא יכול/ה "+d;
+  if(c.from_time==="00:00") return d+" לא לפני "+c.to_time;
+  if(c.to_time==="24:00") return d+" לא אחרי "+c.from_time;
+  return d+" לא בין "+c.from_time+" ל-"+c.to_time;
+}
+
 function renderFindings(d,gen){
+  LAST_FIND={d,gen};
   const meta=document.getElementById("findmeta"),body=document.getElementById("findbody");
   const t=new Date(gen);
   meta.innerHTML="עודכן: "+t.toLocaleDateString("he-IL")+" "+t.toLocaleTimeString("he-IL",{hour:"2-digit",minute:"2-digit"});
@@ -261,29 +332,127 @@ function renderFindings(d,gen){
     html+=`<div class="fconf"><b>🔴 ${conf.length} התנגשויות:</b> `+conf.map(c=>
       `${esc(c.teacher)} (${DAYHE[c.day]||""} ${c.a.from}-${c.a.to} ↔ ${c.b.from}-${c.b.to})`).join(" · ")+`</div>`;
   }
-  const teachers=(d.teachers||[]).filter(x=>x.counts.holes||x.counts.outside||x.counts.conflicts||x.parked.length);
-  if(!teachers.length){html+=`<div class="muted" style="padding:6px 0">אין חורים או התנגשויות לשבוע זה אצל המורים שהוזנו.</div>`;}
+  const offA=d.dayoff_alerts||[];
+  if(offA.length){
+    html+=`<div class="fconf"><b>🔴 יום חופש, ועדיין יש שיעורים בלוז (${offA.length}):</b>`+offA.map(a=>
+      `<div style="margin-top:4px"><b>${esc(a.teacher)}</b> · ${DAYHE[a.day]||""} ${heDate(creatorToIso(a.date))} (${esc(a.label)}): ${a.lessons.length===1?"שיעור אחד":a.lessons.length+" שיעורים"}: `
+      +a.lessons.map(l=>`${l.from} ${esc(cleanName(l.student))}${l.subject?" ("+esc(l.subject)+")":""}`).join(" · ")+`</div>`).join("")+`</div>`;
+  }
+  const offU=d.dayoff_unmatched||[];
+  if(offU.length) html+=`<div class="fmuted">רשומות חופש שלא שויכו למורה (בודקים ידנית): `+offU.map(u=>`${esc(u.label)} (${heDate(creatorToIso(u.date))})`).join(" · ")+`</div>`;
+  if(CONSTRAINTS===null) html+=`<div class="fwarn">⚠️ התנאים של התלמידים לא נטענו, ולכן לא מוצעים תלמידים. נסו רענון.</div>`;
+
+  const teachers=(d.teachers||[]).filter(x=>x.counts.holes||x.counts.outside||x.counts.conflicts||(x.days_off||[]).length);
+  if(!teachers.length){body.innerHTML=html+`<div class="muted" style="padding:6px 0">אין חורים או התנגשויות לשבוע זה אצל המורים שהוזנו.</div>`;return;}
+  const wdays=DAYS.map(([c,h],i)=>({c,h,iso:addDays(WEEK,i)}));
+  const hkey=h=>creatorToIso(h.date)+" "+h.from;
+
   teachers.forEach(tt=>{
-    const totLessons=tt.holes.reduce((a,h)=>a+h.lessons,0);
+    tt.holes=tt.holes.slice().sort((a,b)=>hkey(a).localeCompare(hkey(b)));   // "01-Dec" לפני "29-Nov" במיון טקסט
+    // ציר שעות לכל מורה לפי החורים שלו, כדי שהמערכת לא תהיה גבוהה בלי צורך
+    let lo=1440,hi=0; tt.holes.forEach(h=>{lo=Math.min(lo,tMin(h.from));hi=Math.max(hi,tMin(h.to));});
+    if(hi<=lo){lo=14*60;hi=21*60;}
+    const R0=Math.floor(lo/60)*60, R1=Math.max(Math.ceil(hi/60)*60,R0+180), PXH=40, H=(R1-R0)/60*PXH;
     html+=`<div class="fteacher"><div class="ft-h"><b>${esc(tt.name)}</b>`
       +`<span class="ft-badges">${tt.counts.conflicts?`<i class="fb r">${tt.counts.conflicts} התנגשויות</i>`:""}`
       +`${tt.counts.outside?`<i class="fb o">${tt.counts.outside} מחוץ לזמינות</i>`:""}`
-      +`${tt.counts.holes?`<i class="fb t">${tt.counts.holes} חורים</i>`:""}</span></div>`;
-    if(tt.holes.length){
-      html+=`<div class="frow"><span class="flbl">חורים:</span> `+tt.holes.map(h=>
-        `<span class="fhole">${DAYHE[h.day]||""} ${h.from}-${h.to} <b>${h.lessons} שיע׳</b></span>`).join(" ")+`</div>`;
+      +`${tt.counts.holes?`<i class="fb t">${tt.counts.holes} חורים</i>`:""}`
+      +`${(tt.days_off||[]).length?`<i class="fb" style="background:#888">${tt.days_off.length} ימי חופש</i>`:""}</span></div>`;
+    if(tt.holes.length||(tt.days_off||[]).length){
+      const offBy={};(tt.days_off||[]).forEach(o=>offBy[creatorToIso(o.date)]=o);
+      let g=`<div class="ttwrap"><div class="tt"><div class="tt-h"></div>`+wdays.map(w=>`<div class="tt-h">${w.h}<small>${ddmm(w.iso)}</small></div>`).join("");
+      let ticks="";for(let m=R0;m<R1;m+=60) ticks+=`<span style="top:${(m-R0)/60*PXH+(m===R0?7:0)}px">${tStr(m)}</span>`;
+      g+=`<div class="tt-t" style="height:${H}px">${ticks}</div>`;
+      const lines=`background-image:repeating-linear-gradient(to bottom,transparent 0,transparent ${PXH-1}px,#F2F2F2 ${PXH-1}px,#F2F2F2 ${PXH}px)`;
+      wdays.forEach(w=>{
+        g+=`<div class="tt-c" style="height:${H}px;${lines}">`;
+        if(offBy[w.iso]) g+=`<div class="tt-off">${esc(offBy[w.iso].label)}</div>`;
+        else tt.holes.filter(h=>creatorToIso(h.date)===w.iso).forEach(h=>{
+          const top=(tMin(h.from)-R0)/60*PXH, ht=Math.max(22,(tMin(h.to)-tMin(h.from))/60*PXH-2);
+          g+=`<div class="tt-hole" style="top:${top}px;height:${ht}px" title="${h.from}-${h.to}, ${h.lessons} שיעורים"><b>${h.from}-${h.to}</b>${h.lessons} שיע׳</div>`;
+        });
+        g+=`</div>`;
+      });
+      html+=g+`</div></div>`;
     }
     if(tt.outside.length){
       html+=`<div class="frow"><span class="flbl">מחוץ לזמינות:</span> `+tt.outside.map(o=>
         `<span class="fout">${DAYHE[o.day]||""} ${o.from}-${o.to}${o.day_off?" (לא עובד)":""}</span>`).join(" ")+`</div>`;
     }
-    if(tt.holes.length&&tt.parked.length){
-      html+=`<div class="frow"><span class="flbl">מומלץ להכניס (חנייה):</span> `+tt.parked.slice(0,Math.max(totLessons,1)).map(p=>
-        `<span class="fpark">${esc(cleanName(p.student))}<i>${esc((p.subject||"").slice(0,8))}</i></span>`).join(" ")+`</div>`;
+    if(tt.holes.length){
+      html+=`<div class="optlist"><div class="ot">אופציות לתלמידים מהחנייה</div>`;
+      if(!tt.parked.length) html+=`<div class="muted" style="font-size:12.5px">אין תלמידים בחנייה אצל המורה הזה.</div>`;
+      else if(CONSTRAINTS===null) html+=`<div class="muted" style="font-size:12.5px">לא מוצגות אופציות כי התנאים לא נטענו.</div>`;
+      else tt.holes.forEach((h,hi2)=>{
+        const ok=[],no=[];
+        tt.parked.forEach(p=>(fits(p.student,h.day,h.from,h.to)?ok:no).push(p));
+        const id=tt.id+"_"+hi2, CAP=8;
+        const chip=p=>`<span class="fpark">${esc(cleanName(p.student))}<i>${esc((p.subject||"").slice(0,8))}</i></span>`;
+        html+=`<div class="optrow"><span class="when">${DAYHE[h.day]||""} ${heDate(creatorToIso(h.date))} · ${h.from}-${h.to} · ${h.lessons} שיע׳</span> `
+          +(ok.length?ok.slice(0,CAP).map(chip).join(" ")
+            +(ok.length>CAP?`<span id="more_${id}" style="display:none"> ${ok.slice(CAP).map(chip).join(" ")}</span><button class="morebtn" data-more="${id}">ועוד ${ok.length-CAP}</button>`:"")
+            :`<span class="muted" style="font-size:12px">אף תלמיד מהחנייה לא מתאים לחור הזה</span>`)
+          +(no.length?`<span class="nofit">· לא מוצעים לפי התנאים: ${no.map(p=>esc(cleanName(p.student))+" ("+consFor(p.student,h.day).map(consText).join(", ")+")").join(", ")}</span>`:"")
+          +`</div>`;
+      });
+      html+=`</div>`;
     }
     html+=`</div>`;
   });
   body.innerHTML=html;
+  body.querySelectorAll("[data-more]").forEach(b=>b.onclick=()=>{document.getElementById("more_"+b.dataset.more).style.display="";b.remove();});
+  fillStudentList();
+}
+
+/* ---------- תנאים לתלמידים ---------- */
+function fillStudentList(){
+  const names=new Set();
+  ((LAST_FIND&&LAST_FIND.d.teachers)||[]).forEach(t=>(t.parked||[]).forEach(p=>names.add(nName(p.student))));
+  (CONSTRAINTS||[]).forEach(c=>names.add(nName(c.student)));
+  const dl=document.getElementById("c2_students"); if(!dl) return;
+  dl.innerHTML=[...names].filter(Boolean).sort((a,b)=>a.localeCompare(b,"he")).map(n=>`<option value="${esc(n).replace(/"/g,"&quot;")}">`).join("");
+}
+async function loadConstraints(){
+  const {data,error}=await sb.from("student_constraints").select("*").order("created_at",{ascending:false});
+  CONSTRAINTS=error?null:(data||[]);
+  const el=document.getElementById("c2_list");
+  if(error) el.innerHTML=`<div class="fwarn">שגיאה בטעינת התנאים: ${esc(error.message)}</div>`;
+  else if(!CONSTRAINTS.length) el.innerHTML=`<div class="muted" style="padding:2px 0 4px">עדיין אין תנאים.</div>`;
+  else{
+    const sorted=CONSTRAINTS.slice().sort((a,b)=>nName(a.student).localeCompare(nName(b.student),"he"));
+    el.innerHTML=sorted.map(c=>`<div class="citem"><span class="notex" data-cid="${esc(c.id)}" title="מחיקה">×</span><div class="cbody">`
+      +`<b>${esc(nName(c.student))}</b> · ${esc(consText(c))}${c.note?` · <span style="color:#666">${esc(c.note)}</span>`:""}`
+      +`<div class="cmeta">${esc(c.created_by||"")}${c.created_at?" · "+new Date(c.created_at).toLocaleDateString("he-IL"):""}</div></div></div>`).join("");
+    el.querySelectorAll("[data-cid]").forEach(x=>x.onclick=async()=>{
+      if(!confirm("למחוק את התנאי?")) return;
+      const {error:e}=await sb.from("student_constraints").delete().eq("id",x.dataset.cid);
+      if(e){toast("שגיאה: "+e.message,true);return;}
+      toast("התנאי נמחק");await loadConstraints();if(LAST_FIND)renderFindings(LAST_FIND.d,LAST_FIND.gen);});
+  }
+  fillStudentList();
+}
+function setupConstraints(){
+  const $=id=>document.getElementById(id);
+  const mode=()=>{const m=$("c2_mode").value;
+    $("c2_t1w").style.display=m==="all"?"none":""; $("c2_t2w").style.display=m==="between"?"":"none";
+    $("c2_t1l").textContent=m==="between"?"משעה":"שעה";};
+  $("c2_mode").onchange=mode; mode();
+  $("c2_add").onclick=async()=>{
+    const student=nName($("c2_student").value), day=$("c2_day").value, m=$("c2_mode").value, t1=$("c2_t1").value, t2=$("c2_t2").value;
+    if(!student){toast("בחרו תלמיד/ה",true);return;}
+    let from_time=null,to_time=null;
+    if(m==="before"){if(!t1){toast("בחרו שעה",true);return;} from_time="00:00";to_time=t1;}
+    if(m==="after"){if(!t1){toast("בחרו שעה",true);return;} from_time=t1;to_time="24:00";}
+    if(m==="between"){if(!t1||!t2||t1>=t2){toast("'משעה' חייב להיות לפני 'עד'",true);return;} from_time=t1;to_time=t2;}
+    const known=[...document.querySelectorAll("#c2_students option")].some(o=>o.value===student);
+    if(!known&&!confirm("השם \""+student+"\" לא נמצא ברשימת תלמידי החנייה. התנאי יעבוד רק אם השם זהה בדיוק לשם בקייטור. לשמור בכל זאת?")) return;
+    const b=$("c2_add");b.disabled=true;
+    const {error}=await sb.from("student_constraints").insert({student,day,from_time,to_time,note:$("c2_note").value.trim(),created_by:EMAIL});
+    b.disabled=false;
+    if(error){toast("שגיאת שמירה: "+error.message,true);return;}
+    $("c2_student").value="";$("c2_note").value="";toast("התנאי נשמר ✓");
+    await loadConstraints(); if(LAST_FIND) renderFindings(LAST_FIND.d,LAST_FIND.gen);
+  };
 }
 
 function setupSend(){
