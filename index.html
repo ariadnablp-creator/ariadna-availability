@@ -89,6 +89,8 @@ th:first-child{border-radius:0 8px 0 0}th:last-child{border-radius:8px 0 0 0}
 .sb.waiting{background:#F1F1F1;color:#666}
 .sb.done,.sb.sent{background:#E8F6EA;color:var(--green)}
 .sb.legacy{background:#F1F1F1;color:#888}
+.sb.checking{background:#FEF3E8;color:var(--orange)}
+.sb.notfound{background:#FDECEC;color:var(--red)}
 .why{font-size:12px;color:#777;margin-top:2px}
 .amt{white-space:nowrap;font-weight:600;direction:ltr;text-align:right}
 .acts{display:flex;gap:6px;flex-wrap:wrap}
@@ -519,16 +521,26 @@ function renderCertificates(){
    הנתונים: supplier_items (נבנית מהמק, supplier_sync.py, כל 30 דק' בין 07:00 ל-22:00) + supplier_marks (סימון ידני מכאן).
    מצב סופי = base_status + סימון. ביטול סימון מחזיר את המצב מיד, בלי לחכות לסנכרון. */
 const S_LBL={missing:"אין חשבונית",not_in_books:"בדרייב, לא ב-Books",not_sent:"לא נשלחה להנהלת חשבונות",
-  waiting:"ממתינה לקליטה",problem:"תקועה",done:"תקין",sent:"נשלחה",legacy:"טופלה ב-29/11"};
-const S_OPEN=new Set(["missing","not_in_books","not_sent","waiting","problem"]);
+  waiting:"ממתינה לקליטה",problem:"תקועה",done:"תקין",sent:"נשלחה",legacy:"טופלה ב-29/11",
+  checking:"הועלה לדרייב, בבדיקה",notfound:"לא נמצאה בדרייב"};
+const S_OPEN=new Set(["missing","not_in_books","not_sent","waiting","problem","checking","notfound"]);
+const S_UPLOAD_H=3;   // כמו UPLOAD_WINDOW_H ב-supplier_sync.py: 3 שעות של בדיקה כל 5 דקות
 let S_ITEMS=[], S_MARKS={}, S_STATE=null, S_FILTER="open";
 function sMoney(n){return n==null?"":"₪"+Number(n).toLocaleString("he-IL",{minimumFractionDigits:0,maximumFractionDigits:2});}
 function sDate(iso){if(!iso)return "";const p=String(iso).slice(0,10).split("-");return p.length===3?p[2]+"/"+p[1]+"/"+p[0].slice(2):iso;}
 function sTime(iso){const t=new Date(iso);return t.toLocaleDateString("he-IL",{day:"2-digit",month:"2-digit"})+" "+t.toLocaleTimeString("he-IL",{hour:"2-digit",minute:"2-digit"});}
+const S_BASE_WHY={missing:"אין חשבונית: לא ב-Books ולא בדרייב",not_sent:"ב-Books, אבל לא נשלחה להנהלת החשבונות"};
 function sEff(it){const m=S_MARKS[it.key],b=it.base_status||it.status;
-  if(!m) return {st:b,why:it.reason};
+  // הסיבה בטבלה נכתבה בסנכרון האחרון, אולי עם סימון שכבר בוטל
+  if(!m) return {st:b,why:/סומן/.test(it.reason||"")&&S_BASE_WHY[b]?S_BASE_WHY[b]:it.reason};
   if(m.mark==="no_invoice") return {st:"done",why:"סומן: לא צריך חשבונית"+(m.note?(": "+m.note):"")+" ("+(m.marked_by||"")+")",marked:true};
   if(m.mark==="sent"&&b==="not_sent") return {st:"done",why:"ב-Books. סומן ידנית: נשלח להנהלת החשבונות ("+(m.marked_by||"")+")",marked:true};
+  if(m.mark==="uploaded"){
+    if(b!=="missing") return {st:b,why:it.reason};          // החשבונית נמצאה, הסימון כבר לא משנה
+    const age=(Date.now()-new Date(m.marked_at).getTime())/3600000, when=sTime(m.marked_at);
+    if(age<S_UPLOAD_H) return {st:"checking",why:"סומן ב-"+when+" ("+(m.marked_by||"")+"). נבדק כל 5 דקות, בדרך כלל לוקח עד 20 דקות.",marked:true};
+    return {st:"notfound",why:"סומן שהועלה ב-"+when+", ועדיין לא נמצאה חשבונית מתאימה. לבדוק שהקובץ בתיקייה new, ושהסכום והתאריך במסמך ברורים.",marked:true};
+  }
   return {st:b,why:it.reason,marked:true};}
 async function renderSuppliers(){
   const el=document.getElementById("view-supp");
@@ -569,7 +581,8 @@ function sDraw(){
   document.getElementById("s_warn").innerHTML=warn.map(w=>`<div class="warn">${esc(w)}</div>`).join("");
   const ch=S_ITEMS.filter(i=>i.kind!=="receipt").map(i=>Object.assign({},i,sEff(i)));
   const rc=S_ITEMS.filter(i=>i.kind==="receipt").map(i=>Object.assign({},i,sEff(i)));
-  const n=s=>ch.filter(i=>i.st===s).length, sum=s=>ch.filter(i=>i.st===s).reduce((a,i)=>a+(+i.amount||0),0);
+  const MISS=new Set(["missing","checking","notfound"]);
+  const n=s=>ch.filter(i=>s==="missing"?MISS.has(i.st):i.st===s).length, sum=s=>ch.filter(i=>s==="missing"?MISS.has(i.st):i.st===s).reduce((a,i)=>a+(+i.amount||0),0);
   const rOpen=rc.filter(i=>S_OPEN.has(i.st)).length;
   document.getElementById("s_stats").innerHTML=
     `<div class="stat r"><b>${n("missing")}</b><span>אין חשבונית · ${sMoney(Math.round(sum("missing")))}</span></div>`+
@@ -599,6 +612,7 @@ function sActs(i){
   if(!S_OPEN.has(i.st)) return "";
   let h="";
   if(i.st==="not_sent") h+=`<button class="btn g sm" data-key="${k}" data-mark="sent">נשלח</button>`;
+  if(i.st==="missing") h+=`<button class="btn sm" data-key="${k}" data-mark="uploaded">העליתי לדרייב</button>`;
   h+=`<button class="btn ghost sm" data-key="${k}" data-mark="no_invoice">לא צריך חשבונית</button>`;
   return h;
 }
@@ -611,9 +625,12 @@ async function sMark(key,mark){
     r=await sb.from("supplier_marks").upsert({key,mark,note,marked_by:EMAIL,marked_at:new Date().toISOString()});
   }
   if(r.error){toast("שגיאה: "+r.error.message,true);return;}
-  toast(mark==="undo"?"הסימון בוטל":"סומן ✓");
+  toast(mark==="undo"?"הסימון בוטל":(mark==="uploaded"?"סומן. בודק את הדרייב, זה לוקח עד 20 דקות":"סומן ✓"));
   await sLoad();
 }
+// כשיש שורות "בבדיקה" והטאב פתוח: רענון כל דקה, כדי לראות מתי החשבונית נמצאה
+setInterval(()=>{const v=document.getElementById("view-supp");
+  if(v&&v.style.display!=="none"&&!document.hidden&&S_ITEMS.some(i=>sEff(i).st==="checking")) sLoad();},60000);
 
 boot();
 </script>
