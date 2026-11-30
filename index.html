@@ -60,6 +60,24 @@ th:first-child{border-radius:0 8px 0 0}th:last-child{border-radius:8px 0 0 0}
 .fout{background:#FFF1E6;border:1px solid #F3D5BC;border-radius:7px;padding:2px 7px;white-space:nowrap}
 .fpark{background:#F6F6F6;border:1px solid #E6E6E6;border-radius:999px;padding:2px 9px;white-space:nowrap}
 .fpark i{font-style:normal;color:#aaa;font-size:10px;margin-right:4px}
+.cfbox{background:#FFF5F5;border:1px solid #F3C0C0;border-radius:12px;padding:11px 14px;margin-bottom:12px}
+.cfbox>.cfh{font-weight:800;font-family:'Nunito';font-size:14.5px;color:#B42323;margin-bottom:2px}
+.cfbox>.cfs{font-size:12px;color:#8a5a5a;margin-bottom:8px}
+.cfl{background:#fff;border:1px solid #F0D2D2;border-radius:10px;padding:9px 11px;margin-top:8px}
+.cfl-h{font-size:13.5px;margin-bottom:6px}
+.cfl-h b{font-family:'Nunito';font-weight:800;font-size:14.5px}
+.cfl-h span{color:#888;font-size:12.5px}
+.cfl-scroll{overflow-x:auto}.cfl-in{min-width:520px}
+.cfl-ruler{position:relative;height:16px;border-bottom:1px solid #EEE;margin:0 2px}
+.cfl-ruler span{position:absolute;top:0;font-size:10.5px;color:#999;transform:translateX(50%);white-space:nowrap}
+.cfl-track{position:relative;margin:4px 2px 0;background:repeating-linear-gradient(to left,#FBFBFB 0,#FBFBFB 1px,transparent 1px,transparent 100%)}
+.cfl-bar{position:absolute;height:32px;background:rgba(255,255,255,.62);border:1.5px solid #E08C8C;border-radius:7px;z-index:2;padding:1px 6px;overflow:hidden;
+ font-size:11px;line-height:1.3;color:#2d4a4a;white-space:nowrap;text-overflow:ellipsis}
+.cfl-bar b{font-weight:800;display:block;overflow:hidden;text-overflow:ellipsis;color:#1E1E1E}
+.cfl-ov{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(135deg,rgba(229,62,62,.28) 0,rgba(229,62,62,.28) 5px,rgba(229,62,62,.14) 5px,rgba(229,62,62,.14) 10px);
+ border-left:2px solid var(--red);border-right:2px solid var(--red);pointer-events:none;z-index:1}
+.cfl-txt{font-size:12.5px;line-height:1.75;margin-top:7px}
+.cfl-txt div::before{content:"●";color:var(--red);font-size:9px;margin-left:6px;vertical-align:2px}
 .fwarn{background:#FFF7EF;border:1px solid #F0DCC8;border-radius:10px;padding:9px 13px;font-size:12.5px;margin-bottom:12px;line-height:1.8}
 .fmuted{font-size:12px;color:#999;margin-bottom:10px}
 .ttwrap{overflow-x:auto;margin-top:8px}
@@ -327,11 +345,7 @@ function renderFindings(d,gen){
   const t=new Date(gen);
   meta.innerHTML="עודכן: "+t.toLocaleDateString("he-IL")+" "+t.toLocaleTimeString("he-IL",{hour:"2-digit",minute:"2-digit"});
   let html="";
-  const conf=d.conflicts||[];
-  if(conf.length){
-    html+=`<div class="fconf"><b>🔴 ${conf.length} התנגשויות:</b> `+conf.map(c=>
-      `${esc(c.teacher)} (${DAYHE[c.day]||""} ${c.a.from}-${c.a.to} ↔ ${c.b.from}-${c.b.to})`).join(" · ")+`</div>`;
-  }
+  html+=renderConflicts(d.conflicts||[]);
   const offA=d.dayoff_alerts||[];
   if(offA.length){
     html+=`<div class="fconf"><b>🔴 יום חופש, ועדיין יש שיעורים בלוז (${offA.length}):</b>`+offA.map(a=>
@@ -342,13 +356,20 @@ function renderFindings(d,gen){
   if(offU.length) html+=`<div class="fmuted">רשומות חופש שלא שויכו למורה (בודקים ידנית): `+offU.map(u=>`${esc(u.label)} (${heDate(creatorToIso(u.date))})`).join(" · ")+`</div>`;
   if(CONSTRAINTS===null) html+=`<div class="fwarn">⚠️ התנאים של התלמידים לא נטענו, ולכן לא מוצעים תלמידים. נסו רענון.</div>`;
 
-  const teachers=(d.teachers||[]).filter(x=>x.counts.holes||x.counts.outside||x.counts.conflicts||(x.days_off||[]).length);
+  // מורה בלי ילדים בחנייה: לא מציגים לו חורים (מרינה 30/11/2026), אין את מי להכניס.
+  // ממשיכים להציג לו התנגשויות ושיעורים מחוץ לזמינות.
+  const parkedOf=x=>(x.parked||[]).length>0;
+  const teachers=(d.teachers||[]).filter(x=>(parkedOf(x)&&(x.counts.holes||(x.days_off||[]).length))||x.counts.outside||x.counts.conflicts);
+  const hiddenHoles=(d.teachers||[]).filter(x=>!parkedOf(x)&&x.counts.holes).map(x=>x.name);
   if(!teachers.length){body.innerHTML=html+`<div class="muted" style="padding:6px 0">אין חורים או התנגשויות לשבוע זה אצל המורים שהוזנו.</div>`;return;}
   const wdays=DAYS.map(([c,h],i)=>({c,h,iso:addDays(WEEK,i)}));
   const hkey=h=>creatorToIso(h.date)+" "+h.from;
 
-  teachers.forEach(tt=>{
-    tt.holes=tt.holes.slice().sort((a,b)=>hkey(a).localeCompare(hkey(b)));   // "01-Dec" לפני "29-Nov" במיון טקסט
+  teachers.forEach(tt0=>{
+    const hasPark=parkedOf(tt0);
+    const tt=Object.assign({},tt0,{holes:hasPark?tt0.holes.slice():[],days_off:hasPark?(tt0.days_off||[]):[],
+      counts:Object.assign({},tt0.counts,{holes:hasPark?tt0.counts.holes:0})});
+    tt.holes.sort((a,b)=>hkey(a).localeCompare(hkey(b)));   // "01-Dec" לפני "29-Nov" במיון טקסט
     // ציר שעות לכל מורה לפי החורים שלו, כדי שהמערכת לא תהיה גבוהה בלי צורך
     let lo=1440,hi=0; tt.holes.forEach(h=>{lo=Math.min(lo,tMin(h.from));hi=Math.max(hi,tMin(h.to));});
     if(hi<=lo){lo=14*60;hi=21*60;}
@@ -381,8 +402,7 @@ function renderFindings(d,gen){
     }
     if(tt.holes.length){
       html+=`<div class="optlist"><div class="ot">אופציות לתלמידים מהחנייה</div>`;
-      if(!tt.parked.length) html+=`<div class="muted" style="font-size:12.5px">אין תלמידים בחנייה אצל המורה הזה.</div>`;
-      else if(CONSTRAINTS===null) html+=`<div class="muted" style="font-size:12.5px">לא מוצגות אופציות כי התנאים לא נטענו.</div>`;
+      if(CONSTRAINTS===null) html+=`<div class="muted" style="font-size:12.5px">לא מוצגות אופציות כי התנאים לא נטענו.</div>`;
       else tt.holes.forEach((h,hi2)=>{
         const ok=[],no=[];
         tt.parked.forEach(p=>(fits(p.student,h.day,h.from,h.to)?ok:no).push(p));
@@ -399,9 +419,53 @@ function renderFindings(d,gen){
     }
     html+=`</div>`;
   });
+  if(hiddenHoles.length) html+=`<div class="fmuted" style="margin-top:6px">בלי ילדים בחנייה, ולכן החורים שלהם לא מוצגים: ${hiddenHoles.map(esc).join(", ")}</div>`;
   body.innerHTML=html;
   body.querySelectorAll("[data-more]").forEach(b=>b.onclick=()=>{document.getElementById("more_"+b.dataset.more).style.display="";b.remove();});
   fillStudentList();
+}
+
+/* ---------- התנגשויות בתצוגה גרפית (30/11/2026, מרינה: "לא ברור, צריך הצגה ויזואלית") ----------
+   לכל מורה ויום: ציר זמן מימין לשמאל, כל שיעור פס עם שם התלמיד, והחפיפה מסומנת באדום. מתחת: משפט לכל חפיפה. */
+function renderConflicts(conf){
+  if(!conf.length) return "";
+  const groups={};
+  conf.forEach((c,ci)=>{
+    const k=c.teacher_id+"|"+c.date;
+    const g=groups[k]=groups[k]||{teacher:c.teacher,date:c.date,day:c.day,items:[],keys:{},pairs:[]};
+    const add=(x,side)=>{let key=x.id||[x.from,x.to,x.student,x.subject].join("|");
+      if(!x.id&&side==="b"&&key===[c.a.from,c.a.to,c.a.student,c.a.subject].join("|")) key+="#"+ci;   // שתי רשומות זהות
+      if(!(key in g.keys)){g.keys[key]=g.items.length;g.items.push(x);} return g.keys[key];};
+    g.pairs.push([add(c.a,"a"),add(c.b,"b")]);
+  });
+  const list=Object.values(groups).sort((a,b)=>(creatorToIso(a.date)+a.teacher).localeCompare(creatorToIso(b.date)+b.teacher,"he"));
+  const subj=x=>x.subject?` (${esc(x.subject)})`:"";
+  let h=`<div class="cfbox"><div class="cfh">🔴 התנגשויות: ${conf.length} ${conf.length===1?"מקרה":"מקרים"} של שני שיעורים לאותו מורה באותה שעה</div>`
+    +`<div class="cfs">החלק האדום = הזמן שבו המורה רשום לשני שיעורים בבת אחת. צריך להזיז אחד מהם בקייטור.</div>`;
+  list.forEach(g=>{
+    let lo=1440,hi=0; g.items.forEach(x=>{lo=Math.min(lo,tMin(x.from));hi=Math.max(hi,tMin(x.to));});
+    const R0=Math.floor((lo-15)/30)*30, R1=Math.ceil((hi+15)/30)*30, span=Math.max(30,R1-R0), P=m=>(m-R0)/span*100;
+    // מסלולים: שיעורים חופפים לא יושבים אחד על השני
+    const lanes=[], lane=new Array(g.items.length);
+    g.items.map((x,i)=>i).sort((i,j)=>tMin(g.items[i].from)-tMin(g.items[j].from)).forEach(i=>{
+      const s=tMin(g.items[i].from); let L=lanes.findIndex(end=>end<=s); if(L<0){L=lanes.length;lanes.push(0);} lanes[L]=tMin(g.items[i].to); lane[i]=L;});
+    const LH=37, TH=lanes.length*LH+4;
+    let ticks=""; const step=span>240?60:30; for(let m=Math.ceil(R0/step)*step;m<=R1;m+=step) ticks+=`<span style="right:${P(m)}%">${tStr(m)}</span>`;
+    let bars="", ovs="", txt="";
+    g.items.forEach((x,i)=>{const a=tMin(x.from),b=tMin(x.to);
+      bars+=`<div class="cfl-bar" style="right:${P(a)}%;width:calc(${P(b)-P(a)}% - 2px);top:${lane[i]*LH+2}px" title="${x.from}-${x.to} ${esc(cleanName(x.student))}${x.subject?" · "+esc(x.subject):""}">`
+        +`<b>${esc(cleanName(x.student))}</b>${x.from}-${x.to}${x.subject?" · "+esc(x.subject):""}</div>`;});
+    g.pairs.forEach(([i,j])=>{const A=g.items[i],B=g.items[j];
+      const s=Math.max(tMin(A.from),tMin(B.from)), e=Math.min(tMin(A.to),tMin(B.to)), mins=e-s;
+      ovs+=`<div class="cfl-ov" style="right:${P(s)}%;width:${P(e)-P(s)}%"></div>`;
+      const same=A.from===B.from&&A.to===B.to;
+      txt+=`<div><b>${esc(cleanName(A.student))}</b>${subj(A)} ${A.from}-${A.to} ו<b>${esc(cleanName(B.student))}</b>${subj(B)} ${B.from}-${B.to}: `
+        +(same?"באותה שעה בדיוק":`חופפים ${mins} דקות (${tStr(s)}-${tStr(e)})`)+`</div>`;});
+    h+=`<div class="cfl"><div class="cfl-h"><b>${esc(g.teacher)}</b> <span>· ${DAYHE[g.day]||""} ${heDate(creatorToIso(g.date))} · ${g.items.length} שיעורים, ${g.pairs.length===1?"חפיפה אחת":g.pairs.length+" חפיפות"}</span></div>`
+      +`<div class="cfl-scroll"><div class="cfl-in"><div class="cfl-ruler">${ticks}</div><div class="cfl-track" style="height:${TH}px">${ovs}${bars}</div></div></div>`
+      +`<div class="cfl-txt">${txt}</div></div>`;
+  });
+  return h+`</div>`;
 }
 
 /* ---------- תנאים לתלמידים ---------- */
