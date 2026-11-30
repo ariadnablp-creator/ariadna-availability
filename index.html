@@ -75,6 +75,24 @@ th:first-child{border-radius:0 8px 0 0}th:last-child{border-radius:8px 0 0 0}
 .noteitem .notemeta{font-size:11px;color:#aaa;margin-top:3px}
 .sub{font-size:12.5px;color:#999;margin-top:10px;margin-bottom:4px}
 #weeklbl{font-weight:700;color:#555;font-size:13.5px}
+.stats{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.stat{flex:1;min-width:140px;border-radius:12px;padding:11px 14px;border:1px solid #EEE;background:#FAFAFA}
+.stat b{display:block;font-family:'Nunito';font-weight:900;font-size:24px;line-height:1.2}
+.stat span{font-size:12.5px;color:#666}
+.stat.r b{color:var(--red)} .stat.o b{color:var(--orange)} .stat.t b{color:#1d8a89} .stat.g b{color:var(--green)}
+.tblwrap{overflow-x:auto}
+.tblwrap table{min-width:640px}
+.sb{display:inline-block;border-radius:999px;padding:2px 10px;font-size:11.5px;font-weight:700;white-space:nowrap}
+.sb.missing,.sb.problem{background:#FDECEC;color:var(--red)}
+.sb.not_in_books{background:#FEF3E8;color:var(--orange)}
+.sb.not_sent{background:#EAF8F8;color:#1d8a89}
+.sb.waiting{background:#F1F1F1;color:#666}
+.sb.done,.sb.sent{background:#E8F6EA;color:var(--green)}
+.sb.legacy{background:#F1F1F1;color:#888}
+.why{font-size:12px;color:#777;margin-top:2px}
+.amt{white-space:nowrap;font-weight:600;direction:ltr;text-align:right}
+.acts{display:flex;gap:6px;flex-wrap:wrap}
+.warn{background:#FFF7EF;border:1px solid #F0DCC8;border-radius:10px;padding:9px 13px;font-size:12.5px;margin-top:10px;line-height:1.7}
 @media(max-width:600px){.win-time{width:88px}.win-day{width:96px}.hd h1{font-size:18px}}
 </style>
 </head>
@@ -139,6 +157,7 @@ async function renderApp(){
    <div class="tabs">
      <button class="tab on" data-v="avail">זמינות מורים</button>
      <button class="tab" data-v="cert">אישורים</button>
+     <button class="tab" data-v="supp">תשלומי ספקים</button>
    </div>
 
    <div id="view-avail">
@@ -196,6 +215,7 @@ async function renderApp(){
    </div>
 
    <div id="view-cert" style="display:none"></div>
+   <div id="view-supp" style="display:none"></div>
   </div>`;
 
   document.getElementById("logout").onclick=async()=>{await sb.auth.signOut();EMAIL="";renderLogin();};
@@ -372,14 +392,19 @@ async function loadNotes(){
 
 /* ---------- אישורים ---------- */
 function setupTabs(){
-  let certInit=false;
+  let certInit=false, suppInit=false;
   document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{
     document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x===b));
     const v=b.dataset.v;
     document.getElementById("view-avail").style.display = v==="avail"?"":"none";
     document.getElementById("view-cert").style.display  = v==="cert"?"":"none";
+    document.getElementById("view-supp").style.display  = v==="supp"?"":"none";
     if(v==="cert" && !certInit){certInit=true;renderCertificates();}
+    if(v==="supp" && !suppInit){suppInit=true;renderSuppliers();}
+    if(history.replaceState) history.replaceState(null,"",v==="avail"?location.pathname:"#"+v);
   });
+  const want=(location.hash||"").slice(1);
+  const tb=document.querySelector('.tab[data-v="'+want+'"]'); if(tb) tb.click();
 }
 function cval(id){return (document.getElementById(id).value||"").trim();}
 function todayHe(){const d=new Date();return pad(d.getDate())+"/"+pad(d.getMonth()+1)+"/"+d.getFullYear();}
@@ -488,6 +513,106 @@ function renderCertificates(){
     if(error||(data&&data.error)){st.textContent="שגיאה: "+((data&&data.error)||(error&&error.message)||"");toast("שגיאה",true);return;}
     st.textContent="✅ נשלח להורה ("+esc(to)+") ותועד ב-CRM."; toast("נשלח ✓");
   };
+}
+
+/* ---------- תשלומי ספקים (30/11/2026) ----------
+   הנתונים: supplier_items (נבנית מהמק, supplier_sync.py, כל 30 דק' בין 07:00 ל-22:00) + supplier_marks (סימון ידני מכאן).
+   מצב סופי = base_status + סימון. ביטול סימון מחזיר את המצב מיד, בלי לחכות לסנכרון. */
+const S_LBL={missing:"אין חשבונית",not_in_books:"בדרייב, לא ב-Books",not_sent:"לא נשלחה להנהלת חשבונות",
+  waiting:"ממתינה לקליטה",problem:"תקועה",done:"תקין",sent:"נשלחה",legacy:"טופלה ב-29/11"};
+const S_OPEN=new Set(["missing","not_in_books","not_sent","waiting","problem"]);
+let S_ITEMS=[], S_MARKS={}, S_STATE=null, S_FILTER="open";
+function sMoney(n){return n==null?"":"₪"+Number(n).toLocaleString("he-IL",{minimumFractionDigits:0,maximumFractionDigits:2});}
+function sDate(iso){if(!iso)return "";const p=String(iso).slice(0,10).split("-");return p.length===3?p[2]+"/"+p[1]+"/"+p[0].slice(2):iso;}
+function sTime(iso){const t=new Date(iso);return t.toLocaleDateString("he-IL",{day:"2-digit",month:"2-digit"})+" "+t.toLocaleTimeString("he-IL",{hour:"2-digit",minute:"2-digit"});}
+function sEff(it){const m=S_MARKS[it.key],b=it.base_status||it.status;
+  if(!m) return {st:b,why:it.reason};
+  if(m.mark==="no_invoice") return {st:"done",why:"סומן: לא צריך חשבונית"+(m.note?(": "+m.note):"")+" ("+(m.marked_by||"")+")",marked:true};
+  if(m.mark==="sent"&&b==="not_sent") return {st:"done",why:"ב-Books. סומן ידנית: נשלח להנהלת החשבונות ("+(m.marked_by||"")+")",marked:true};
+  return {st:b,why:it.reason,marked:true};}
+async function renderSuppliers(){
+  const el=document.getElementById("view-supp");
+  el.innerHTML=`
+   <div class="card">
+     <h2>תשלומי ספקים</h2>
+     <div class="sub" style="margin-top:0">כל חיוב באשראי וכל העברה לספק מספטמבר 2026 נשאר כאן, עד שיש לו חשבונית ב-Books <b>וגם</b> החשבונית נשלחה להנהלת החשבונות.</div>
+     <div class="sub" id="s_meta"></div>
+     <div id="s_warn"></div>
+     <div class="stats" id="s_stats"></div>
+     <div class="weekbtns" id="s_filter" style="margin-top:14px">
+       <button class="on" data-f="open">רק מה שפתוח</button><button data-f="all">הכל</button>
+       <button data-f="reload" style="margin-inline-start:auto">רענון</button></div>
+   </div>
+   <div class="card"><h2>חיובים</h2><div id="s_charges"></div></div>
+   <div class="card"><h2>קבלות ידניות בתיקיית new</h2>
+     <div class="sub" style="margin-top:0;margin-bottom:8px">קבלה שמעלים לדרייב, לתיקייה חשבוניות, בתוכה _basket ובתוכה new, נקלטת ב-Books ונשלחת להנהלת החשבונות לבד, כל 15 דקות. כאן רואים מה נתקע בדרך.</div>
+     <div id="s_receipts"></div></div>`;
+  document.querySelectorAll("#s_filter button").forEach(b=>b.onclick=()=>{
+    if(b.dataset.f==="reload"){sLoad();return;}
+    S_FILTER=b.dataset.f;document.querySelectorAll("#s_filter button").forEach(x=>x.classList.toggle("on",x===b&&x.dataset.f!=="reload"));sDraw();});
+  await sLoad();
+}
+async function sLoad(){
+  const [a,b,c]=await Promise.all([
+    sb.from("supplier_items").select("*").order("date",{ascending:false}),
+    sb.from("supplier_marks").select("*"),
+    sb.from("supplier_sync_state").select("*").maybeSingle()]);
+  if(a.error||b.error||c.error){document.getElementById("s_charges").innerHTML=`<div class="muted">שגיאה בטעינה: ${esc((a.error||b.error||c.error).message)}</div>`;return;}
+  S_ITEMS=a.data||[];S_MARKS={};(b.data||[]).forEach(m=>S_MARKS[m.key]=m);S_STATE=c.data;sDraw();
+}
+function sDraw(){
+  const st=S_STATE||{}, warn=[];
+  document.getElementById("s_meta").innerHTML=st.last_ok?("עודכן: "+sTime(st.last_ok)+" · פירוט האשראי עד "+sDate(st.card_last)+" · העו״ש עד "+sDate(st.bank_last)):"עוד לא עודכן";
+  const h=new Date().getHours();
+  if(st.last_ok&&h>=8&&h<23&&Date.now()-new Date(st.last_ok).getTime()>2*3600*1000) warn.push("⚠️ הרשימה לא התעדכנה מאז "+sTime(st.last_ok)+". כנראה המחשב של מרינה כבוי או שהעדכון נכשל.");
+  if(st.card_last&&(Date.now()-new Date(st.card_last+"T12:00:00").getTime())>7*86400*1000) warn.push("פירוט האשראי מעודכן רק עד "+sDate(st.card_last)+". חיובים מאוחרים יותר עוד לא מופיעים כאן. הם ייכנסו כשמרינה תוריד פירוט חדש מלאומי.");
+  document.getElementById("s_warn").innerHTML=warn.map(w=>`<div class="warn">${esc(w)}</div>`).join("");
+  const ch=S_ITEMS.filter(i=>i.kind!=="receipt").map(i=>Object.assign({},i,sEff(i)));
+  const rc=S_ITEMS.filter(i=>i.kind==="receipt").map(i=>Object.assign({},i,sEff(i)));
+  const n=s=>ch.filter(i=>i.st===s).length, sum=s=>ch.filter(i=>i.st===s).reduce((a,i)=>a+(+i.amount||0),0);
+  const rOpen=rc.filter(i=>S_OPEN.has(i.st)).length;
+  document.getElementById("s_stats").innerHTML=
+    `<div class="stat r"><b>${n("missing")}</b><span>אין חשבונית · ${sMoney(Math.round(sum("missing")))}</span></div>`+
+    `<div class="stat o"><b>${n("not_in_books")}</b><span>החשבונית בדרייב, לא ב-Books</span></div>`+
+    `<div class="stat t"><b>${n("not_sent")}</b><span>ב-Books, לא נשלחה להנהלת חשבונות</span></div>`+
+    `<div class="stat ${rOpen?"o":"g"}"><b>${rOpen}</b><span>קבלות ידניות תקועות או ממתינות</span></div>`;
+  const show=x=>S_FILTER==="all"||S_OPEN.has(x.st);
+  const rows=ch.filter(show);
+  document.getElementById("s_charges").innerHTML=rows.length?`<div class="tblwrap"><table><thead><tr><th>תאריך</th><th>ספק</th><th>סכום</th><th>אמצעי</th><th>מצב</th><th></th></tr></thead><tbody>`+
+    rows.map(i=>`<tr><td>${sDate(i.date)}</td><td>${esc(i.merchant)}${i.note?`<div class="why">${esc(i.note)}</div>`:""}</td>`+
+      `<td class="amt">${sMoney(i.amount)}</td><td>${i.kind==="bank"?"העברה":("אשראי "+esc(i.card||""))}</td>`+
+      `<td><span class="sb ${i.st}">${S_LBL[i.st]||i.st}</span><div class="why">${esc(i.why||"")}</div></td>`+
+      `<td><div class="acts">${sActs(i)}</div></td></tr>`).join("")+`</tbody></table></div>`
+    :`<div class="muted" style="padding:6px 0">${S_FILTER==="open"?"אין חיובים פתוחים. הכל תקין ✓":"אין חיובים."}</div>`;
+  const rrows=rc.filter(x=>S_FILTER==="all"||S_OPEN.has(x.st));
+  document.getElementById("s_receipts").innerHTML=rrows.length?`<div class="tblwrap"><table><thead><tr><th>קובץ</th><th>ספק</th><th>תאריך במסמך</th><th>סכום</th><th>מי העלה</th><th>מצב</th></tr></thead><tbody>`+
+    rrows.map(i=>`<tr><td style="max-width:220px;word-break:break-word">${i.drive_file_id?`<a href="https://drive.google.com/file/d/${encodeURIComponent(i.drive_file_id)}/view" target="_blank" rel="noopener">${esc(i.doc_name||"")}</a>`:esc(i.doc_name||"")}</td>`+
+      `<td>${esc(i.merchant||"")}</td><td>${sDate(i.date)}</td><td class="amt">${sMoney(i.amount)}</td>`+
+      `<td>${esc(i.uploaded_by||"")}${i.note?`<div class="why">${esc(i.note)}</div>`:""}</td>`+
+      `<td><span class="sb ${i.st}">${S_LBL[i.st]||i.st}</span><div class="why">${esc(i.why||"")}</div></td></tr>`).join("")+`</tbody></table></div>`
+    :`<div class="muted" style="padding:6px 0">${S_FILTER==="open"?"אין קבלות תקועות ✓":"אין קבלות."}</div>`;
+  document.querySelectorAll("[data-mark]").forEach(b=>b.onclick=()=>sMark(b.dataset.key,b.dataset.mark));
+}
+function sActs(i){
+  const k=esc(i.key);
+  if(i.marked) return `<button class="btn ghost sm" data-key="${k}" data-mark="undo">בטל סימון</button>`;
+  if(!S_OPEN.has(i.st)) return "";
+  let h="";
+  if(i.st==="not_sent") h+=`<button class="btn g sm" data-key="${k}" data-mark="sent">נשלח</button>`;
+  h+=`<button class="btn ghost sm" data-key="${k}" data-mark="no_invoice">לא צריך חשבונית</button>`;
+  return h;
+}
+async function sMark(key,mark){
+  let r;
+  if(mark==="undo"){ r=await sb.from("supplier_marks").delete().eq("key",key); }
+  else {
+    let note=null;
+    if(mark==="no_invoice"){ note=prompt("למה לא צריך חשבונית? (למשל: החזר, חיוב פרטי, נשלחה בדרך אחרת)"); if(note===null) return; note=note.trim()||null; }
+    r=await sb.from("supplier_marks").upsert({key,mark,note,marked_by:EMAIL,marked_at:new Date().toISOString()});
+  }
+  if(r.error){toast("שגיאה: "+r.error.message,true);return;}
+  toast(mark==="undo"?"הסימון בוטל":"סומן ✓");
+  await sLoad();
 }
 
 boot();
