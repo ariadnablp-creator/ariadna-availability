@@ -316,7 +316,9 @@ async function loadFindings(force){
    יום חופש = עמודה אפורה, בלי חורים. מתחת: לכל חור, תלמידי החנייה שמתאימים לו לפי התנאים. */
 let LAST_FIND=null;            // {d,gen} האחרון שצויר, כדי לצייר מחדש מיד כשמוסיפים תנאי
 let CONSTRAINTS=[];            // student_constraints; null = לא נטענו, ואז לא מציעים אף תלמיד
-const MIN_FIT=60;              // כמו MIN_GAP ב-gaps_conflicts.py
+const MIN_FIT=60;
+// צבע לכל תלמיד בחנייה אצל המורה: [רקע, מסגרת, טקסט]
+const PCOL=[["#FDE2E2","#F19999","#8E1E1E"],["#DFF1FF","#86C2F0","#0D4C7D"],["#E4F6DF","#8FCF7E","#24601A"],["#FFF1D6","#F2C064","#7A4E00"],["#EFE4FF","#B596EE","#4B2A86"],["#DDF4F3","#6CCBC8","#0F5958"],["#FFE3F1","#EE93C0","#8A1F55"],["#ECECEC","#AFAFAF","#333"],["#FFE8DA","#F3A57A","#8A3A0C"],["#E6E9FF","#98A2F0","#26307E"],["#F4F7D7","#C9D46A","#545C0B"],["#E0F5EA","#7DCBA2","#165C3A"]];              // כמו MIN_GAP ב-gaps_conflicts.py
 function tMin(t){const p=String(t||"").split(":");return p.length<2?null:(+p[0])*60+(+p[1]);}
 function tStr(m){return pad(Math.floor(m/60))+":"+pad(m%60);}
 function nName(s){return String(s||"").trim().split(/\s+/).join(" ");}
@@ -401,13 +403,15 @@ function renderFindings(d,gen){
         `<span class="fout">${DAYHE[o.day]||""} ${o.from}-${o.to}${o.day_off?" (לא עובד)":""}</span>`).join(" ")+`</div>`;
     }
     if(tt.holes.length){
-      html+=`<div class="optlist"><div class="ot">אופציות לתלמידים מהחנייה</div>`;
+      const pIdx={};tt.parked.forEach(p=>{const k=nName(p.student);if(!(k in pIdx))pIdx[k]=Object.keys(pIdx).length;});
+      const nP=Object.keys(pIdx).length;
+      html+=`<div class="optlist"><div class="ot">אופציות לתלמידים מהחנייה · ${nP===1?"תלמיד אחד מחכה":nP+" תלמידים שונים מחכים"} לשיבוץ</div>`;
       if(CONSTRAINTS===null) html+=`<div class="muted" style="font-size:12.5px">לא מוצגות אופציות כי התנאים לא נטענו.</div>`;
       else tt.holes.forEach((h,hi2)=>{
         const ok=[],no=[];
         tt.parked.forEach(p=>(fits(p.student,h.day,h.from,h.to)?ok:no).push(p));
         const id=tt.id+"_"+hi2, CAP=8;
-        const chip=p=>`<span class="fpark">${esc(cleanName(p.student))}<i>${esc((p.subject||"").slice(0,8))}</i></span>`;
+        const chip=p=>{const c=PCOL[pIdx[nName(p.student)]%PCOL.length];return `<span class="fpark" style="background:${c[0]};border-color:${c[1]};color:${c[2]}">${esc(cleanName(p.student))}<i style="color:${c[2]};opacity:.7">${esc((p.subject||"").slice(0,8))}</i></span>`;};
         html+=`<div class="optrow"><span class="when">${DAYHE[h.day]||""} ${heDate(creatorToIso(h.date))} · ${h.from}-${h.to} · ${h.lessons} שיע׳</span> `
           +(ok.length?ok.slice(0,CAP).map(chip).join(" ")
             +(ok.length>CAP?`<span id="more_${id}" style="display:none"> ${ok.slice(CAP).map(chip).join(" ")}</span><button class="morebtn" data-more="${id}">ועוד ${ok.length-CAP}</button>`:"")
