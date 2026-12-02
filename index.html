@@ -869,6 +869,42 @@ async function sMark(key,mark){
 setInterval(()=>{const v=document.getElementById("view-supp");
   if(v&&v.style.display!=="none"&&!document.hidden&&S_ITEMS.some(i=>sEff(i).st==="checking")) sLoad();},60000);
 
+/* ---------- גרסה חדשה של הדף: לא להישאר על עותק ישן מהדפדפן ----------
+   02/12/2026: דריה עבדה יומיים על גרסה מלפני 30/11, כי הדפדפן שלה טען את הדף מהזיכרון.
+   לכן: 10 שניות אחרי הטעינה, כל 5 דקות וכשחוזרים ללשונית, מורידים את הדף מהשרת ומשווים
+   את הקוד לקוד שרץ עכשיו. השתנה ולא הקלידו כלום בדף: מרעננים לבד. הקלידו: פס כתום עם כפתור,
+   כדי לא למחוק מה שהתחילו למלא. רענון אוטומטי אחד לכל 10 דקות לכל היותר, נגד לולאה. */
+const RUNNING_CODE=(document.currentScript&&document.currentScript.textContent)||"";
+let TYPED=false, NEW_VER=false;
+document.addEventListener("input",()=>{TYPED=true;},true);
+function showUpdateBar(){
+  if(document.getElementById("verbar")) return;
+  const b=document.createElement("div");b.id="verbar";
+  b.style.cssText="position:fixed;top:0;left:0;right:0;z-index:9999;background:#F28A1B;color:#fff;padding:10px 14px;text-align:center;font-weight:700;font-size:14.5px;box-shadow:0 2px 8px rgba(0,0,0,.2)";
+  b.innerHTML=`יש גרסה חדשה של הדף. <button id="verbtn" style="margin-inline-start:10px;background:#fff;color:#C0620A;border:0;border-radius:8px;padding:5px 14px;font-weight:700;cursor:pointer;font-family:inherit">לרענן עכשיו</button>`;
+  document.body.appendChild(b);
+  document.getElementById("verbtn").onclick=()=>location.reload();
+}
+async function checkVersion(){
+  if(NEW_VER||!RUNNING_CODE) return;
+  try{
+    // cache:"reload" מביא מהשרת ומחליף את העותק שבזיכרון הדפדפן, כך שהרענון אחר כך טוען את החדש
+    const r=await fetch(location.origin+location.pathname,{cache:"reload"});
+    if(!r.ok) return;
+    const doc=new DOMParser().parseFromString(await r.text(),"text/html");
+    const fresh=[...doc.querySelectorAll("script:not([src])")].map(s=>s.textContent).find(t=>t.includes("supabase.createClient(SB_URL"));
+    if(!fresh||fresh===RUNNING_CODE) return;
+    NEW_VER=true;
+    const last=+(sessionStorage.getItem("ver_autoreload")||0);
+    if(!TYPED&&Date.now()-last>10*60*1000){sessionStorage.setItem("ver_autoreload",String(Date.now()));location.reload();return;}
+    showUpdateBar();
+  }catch(e){}
+}
+setTimeout(checkVersion,10000);
+setInterval(checkVersion,5*60*1000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVersion();});
+window.addEventListener("pageshow",e=>{if(e.persisted)checkVersion();});
+
 boot();
 </script>
 </body>
