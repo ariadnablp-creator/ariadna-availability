@@ -916,7 +916,8 @@ setInterval(()=>{const v=document.getElementById("view-supp");
 /* ---------- זומים (02/12/2026) ----------
    מרינה: "לכל מורה לבחור זום ביום קבוע. אם שני מורים באותו היום בזום אחד זה בסדר, בתנאי שהשיעורים
    לא חופפים. אם יש חפיפה צריך להתריע". זה מקור האמת לשיבוץ (במקום טבלת הנושן "סתיו 2025"),
-   ומערכת ההקלטות קוראת ממנו. השיעורים (zoom_lessons) נמשכים מקייטור כל חצי שעה מהמק (zoom_sync.py),
+   ומערכת ההקלטות קוראת ממנו. השיעורים (zoom_lessons) נמשכים מקייטור בפונקציית הענן zoom-sync, כל חצי שעה
+   מ-09:07 עד 19:37 (מרינה 02/12: "מ-9 בבוקר עד 20 בערב. לא מעבר"),
    ושם גם ההתראה לסלאק. כאן החפיפה מחושבת מחדש מיד בכל שינוי. */
 const ZDAYS=["ראשון","שני","שלישי","רביעי","חמישי","שישי"];
 let Z={acc:[],asg:[],les:[],st:null,log:[],cred:{},credErr:null,col:{}};
@@ -1042,13 +1043,21 @@ function zHours(tid,dow){const ls=Z.les.filter(l=>l.teacher_id===tid&&l.dow===do
   const d=ls.map(l=>l.date).sort()[0],x=ls.filter(l=>l.date===d);
   return zHm(Math.min(...x.map(l=>l.from_min)))+"-"+zHm(Math.max(...x.map(l=>l.to_min)));}
 
+// טרי? בתוך היום (11:00-20:59) ישן = יותר משעתיים. בלילה ובבוקר הריצה האחרונה היא מ-19:37 אתמול,
+// אז רק יותר מ-16 שעות. בלי זה האזהרה הייתה דולקת כל ערב וכל בוקר בלי שום תקלה.
+function zFresh(last,now){
+  if(!last)return false;
+  const age=now-new Date(last),
+        h=Number(new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Jerusalem",hour:"2-digit",hourCycle:"h23"}).format(now));
+  return age<16*3600e3&&!(h>=11&&h<21&&age>2*3600e3);
+}
 function zDraw(){
   const ov=zOverlaps(Z.asg),badCell={},badT={};
   ov.forEach(o=>{badCell[o.email+"|"+o.dow]=1;badT[o.email+"|"+o.dow+"|"+o.ta]=1;badT[o.email+"|"+o.dow+"|"+o.tb]=1;});
-  const st=Z.st,fresh=st&&st.last_ok&&(Date.now()-new Date(st.last_ok)<2*3600e3);
+  const st=Z.st,fresh=zFresh(st&&st.last_ok,new Date());
   document.getElementById("zmeta").innerHTML=(fresh?"":"⚠️ ")+(st&&st.last_ok?
     `שעות השיעורים מקייטור עודכנו ${esc(zAgo(st.last_ok))} (${zDdmm(st.lessons_from)} עד ${zDdmm(st.lessons_to)}).`:"שעות השיעורים עוד לא נמשכו מקייטור.")+
-    (fresh?"":" <b>בדיקת החפיפות לא רצה יותר משעתיים</b> (הבדיקה בענן, ומרינה מקבלת על זה התראה). מה שמוצג כאן עלול לפספס שיעור שהוזז.");
+    (fresh?"":" <b>בדיקת החפיפות לא רצה בזמן</b> (היא רצה בענן כל חצי שעה מ-9:00 עד 20:00, ומרינה מקבלת התראה כשהיא נתקעת). מה שמוצג כאן עלול לפספס שיעור שהוזז.");
   document.getElementById("zov").innerHTML=ov.length?
     `<div class="zov"><b class="h">⚠️ ${ov.length===1?"חפיפה אחת":ov.length+" חפיפות"} בשבועיים הקרובים</b>${ov.map(o=>`<div style="margin-top:6px">${zOvText(o)}</div>`).join("")}
      <div style="color:#8a5a5a;margin-top:4px">לתקן: להעביר אחד מהמורים לזום אחר באותו יום.</div></div>`:
