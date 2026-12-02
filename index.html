@@ -158,6 +158,11 @@ th:first-child{border-radius:0 8px 0 0}th:last-child{border-radius:8px 0 0 0}
 .zc i{font-style:normal;color:#C24A4A;cursor:pointer;font-weight:800;font-size:11px}
 .zc.bad{background:#FDECEC;border-color:#F3C0C0;color:#9B2C2C}
 .zc.unk{background:#FFF7EF;border:1px dashed #E9B98A;color:#9A5A14;cursor:pointer}
+/* צבע המורה כמו ביומן של קייטור (מרינה 02/12/2026). חפיפה: מסגרת אדומה עבה סביב הצבע */
+.zc.tc .zhrs{color:inherit;opacity:.8}
+.zc.tc i{color:inherit;opacity:.8}
+.zc.tc.bad{outline:2.5px solid #D62828;outline-offset:1px}
+.zsw{display:inline-block;width:11px;height:11px;border-radius:3px;margin-left:6px;vertical-align:-1px;border:1px solid rgba(0,0,0,.15)}
 .zadd{border:1px dashed #CFCFCF;background:#fff;border-radius:999px;min-width:26px;height:22px;cursor:pointer;color:#888;font-weight:800;font-size:13px;margin:2px 0}
 .zadd:hover{border-color:var(--teal);color:var(--teal)}
 .zsel{font-size:12px;padding:4px 6px;width:auto;max-width:170px}
@@ -914,7 +919,15 @@ setInterval(()=>{const v=document.getElementById("view-supp");
    ומערכת ההקלטות קוראת ממנו. השיעורים (zoom_lessons) נמשכים מקייטור כל חצי שעה מהמק (zoom_sync.py),
    ושם גם ההתראה לסלאק. כאן החפיפה מחושבת מחדש מיד בכל שינוי. */
 const ZDAYS=["ראשון","שני","שלישי","רביעי","חמישי","שישי"];
-let Z={acc:[],asg:[],les:[],st:null,log:[],cred:{},credErr:null};
+let Z={acc:[],asg:[],les:[],st:null,log:[],cred:{},credErr:null,col:{}};
+// צבע המורה כמו ביומן של קייטור (טבלה teacher_colors, נקרא מהיומן ב-02/12/2026). מורה בלי צבע: הצבע הרגיל
+function zTStyle(tid){
+  const c=Z.col[tid]; if(!c) return "";
+  const r=parseInt(c.slice(1,3),16),g=parseInt(c.slice(3,5),16),b=parseInt(c.slice(5,7),16);
+  const light=(0.299*r+0.587*g+0.114*b)>150;
+  return `background:${c};border-color:${light?"rgba(0,0,0,.14)":c};color:${light?"#1E1E1E":"#fff"}`;
+}
+function zSw(tid){const c=Z.col[tid];return c?`<span class="zsw" style="background:${c}"></span>`:"";}
 const ZSHOWN=new Set();   // חשבונות שהסיסמה שלהם גלויה כרגע (נשמר גם אחרי טעינה מחדש)
 function zTName(id){const t=TEACHERS.find(x=>x.id===id);return t?t.name:"מורה שאינו פעיל";}
 function zWho(a){return a.teacher_id?zTName(a.teacher_id):a.label;}
@@ -1001,7 +1014,10 @@ async function zLoad(){
   // הסיסמאות בנפרד: אם הן לא נטענו, הטאב עדיין עובד, ומופיעה הודעה במקום הסיסמה
   const cr=await sb.from("zoom_credentials").select("email,label,password,note,sort").order("sort");
   const cred={}; (cr.data||[]).forEach(c=>{cred[c.email]=c;});
-  Z={acc:r[0].data||[],asg:r[1].data||[],les:r[2].data||[],st:r[3].data,log:r[4].data||[],cred,credErr:cr.error?cr.error.message:null};
+  // צבעי המורים: אם לא נטענו, הכל נשאר בצבע הרגיל
+  const cl=await sb.from("teacher_colors").select("teacher_id,color");
+  const col={}; (cl.data||[]).forEach(x=>{col[x.teacher_id]=x.color;});
+  Z={acc:r[0].data||[],asg:r[1].data||[],les:r[2].data||[],st:r[3].data,log:r[4].data||[],cred,credErr:cr.error?cr.error.message:null,col};
   zDraw();
 }
 // שיעורים לפי מורה|תאריך. שיעור של היום שכבר נגמר לא נספר: אין טעם להתריע על חפיפה שעברה
@@ -1044,7 +1060,7 @@ function zDraw(){
         return `<td class="zcell${badCell[k]?" bad":""}" data-email="${esc(a.email)}" data-dow="${dow}">`+
           inCell.map(x=>{const hrs=x.teacher_id?zHours(x.teacher_id,dow):"";
             if(!x.teacher_id) return `<span class="zc unk" data-fix="${x.id}" title="שם מהנושן שלא זוהה בוודאות, או מי שאינו בקייטור. לחיצה: לבחור מורה מקייטור. אין בדיקת חפיפה למי שאינו בקייטור.">${esc(x.label)} ?<i data-del="${x.id}">✕</i></span>`;
-            return `<span class="zc${badT[k+"|"+x.teacher_id]?" bad":""}" title="${esc(zTName(x.teacher_id))}${hrs?" · שיעורים "+hrs:" · אין שיעורים ביום הזה בשבועיים הקרובים"}"><span class="zn">${esc(zTName(x.teacher_id))}${hrs?`<span class="zhrs">${hrs}</span>`:""}</span><i data-del="${x.id}">✕</i></span>`;}).join("")+
+            return `<span class="zc${Z.col[x.teacher_id]?" tc":""}${badT[k+"|"+x.teacher_id]?" bad":""}" style="${zTStyle(x.teacher_id)}" title="${esc(zTName(x.teacher_id))}${hrs?" · שיעורים "+hrs:" · אין שיעורים ביום הזה בשבועיים הקרובים"}"><span class="zn">${esc(zTName(x.teacher_id))}${hrs?`<span class="zhrs">${hrs}</span>`:""}</span><i data-del="${x.id}">✕</i></span>`;}).join("")+
           `<button class="zadd" title="לשבץ מורה">+</button></td>`;}).join("")+`</tr>`).join("")+`</tbody>`;
   g.querySelectorAll("[data-del]").forEach(b=>b.onclick=e=>{e.stopPropagation();zDel(+b.dataset.del);});
   g.querySelectorAll(".zadd").forEach(b=>b.onclick=()=>zPicker(b.parentElement,null));
@@ -1091,7 +1107,7 @@ function zDrawBy(){
         if(acc.length)return `<td><span class="acc">${esc(acc.join(" + "))}</span>${hrs?`<span class="zhrs">${hrs}</span>`:""}</td>`;
         return hrs?`<td><span class="none">אין זום</span><span class="zhrs">${hrs}</span></td>`:"<td></td>";});
       const any=Z.asg.some(x=>x.teacher_id===t.id)||Z.les.some(l=>l.teacher_id===t.id);
-      return any?`<tr><td><b>${esc(t.name)}</b></td>${cells.join("")}</tr>`:"";}).join("");
+      return any?`<tr><td>${zSw(t.id)}<b>${esc(t.name)}</b></td>${cells.join("")}</tr>`:"";}).join("");
   const unk=[...new Set(Z.asg.filter(x=>!x.teacher_id).map(x=>x.label))];
   document.getElementById("zby").innerHTML=`<thead><tr><th>מורה</th>${ZDAYS.map(d=>`<th>${d}</th>`).join("")}</tr></thead><tbody>${rows}</tbody>`+
     (unk.length?`<tfoot><tr><td colspan="7" class="muted" style="font-size:12px">לא בקייטור או לא זוהו בוודאות (אין עליהם בדיקת חפיפה): ${unk.map(esc).join(", ")}. לחיצה על השם בטבלה למעלה מאפשרת לבחור מורה מקייטור.</td></tr></tfoot>`:"");
