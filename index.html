@@ -138,8 +138,16 @@ th:first-child{border-radius:0 8px 0 0}th:last-child{border-radius:8px 0 0 0}
 .acts{display:flex;gap:6px;flex-wrap:wrap}
 .warn{background:#FFF7EF;border:1px solid #F0DCC8;border-radius:10px;padding:9px 13px;font-size:12.5px;margin-top:10px;line-height:1.7}
 /* טאב זומים */
-.zt{min-width:820px;table-layout:fixed}
-.zt th:first-child,.zt td:first-child{width:128px}
+.zt{min-width:900px;table-layout:fixed}
+.zt th:first-child,.zt td:first-child{width:205px}
+/* מייל מלא + סיסמה בעמודת החשבון (מרינה 02/12/2026) */
+.zcr{display:flex;align-items:center;gap:4px;margin-top:3px;flex-wrap:wrap}
+.zcr .ze,.zcr .zpw{direction:ltr;unicode-bidi:isolate;font-size:11px;color:#555;word-break:break-all;font-family:ui-monospace,Menlo,Consolas,monospace}
+.zcr .zpw{color:#333}
+.zcp{border:1px solid #DADADA;background:#fff;border-radius:6px;font-size:10.5px;padding:0 6px;cursor:pointer;color:#666;line-height:1.6;font-family:inherit}
+.zcp:hover{border-color:var(--teal);color:var(--teal)}
+.zxt{min-width:640px}
+.zxt td{font-size:12.5px;padding:6px;vertical-align:top}
 .zt td{vertical-align:top;padding:7px 6px}
 .zacc b{display:block;font-size:13px;word-break:break-word}
 .zacc small{display:block;color:#999;font-size:10.5px;direction:ltr;text-align:right;word-break:break-all}
@@ -906,13 +914,55 @@ setInterval(()=>{const v=document.getElementById("view-supp");
    ומערכת ההקלטות קוראת ממנו. השיעורים (zoom_lessons) נמשכים מקייטור כל חצי שעה מהמק (zoom_sync.py),
    ושם גם ההתראה לסלאק. כאן החפיפה מחושבת מחדש מיד בכל שינוי. */
 const ZDAYS=["ראשון","שני","שלישי","רביעי","חמישי","שישי"];
-let Z={acc:[],asg:[],les:[],st:null,log:[]};
+let Z={acc:[],asg:[],les:[],st:null,log:[],cred:{},credErr:null};
+const ZSHOWN=new Set();   // חשבונות שהסיסמה שלהם גלויה כרגע (נשמר גם אחרי טעינה מחדש)
 function zTName(id){const t=TEACHERS.find(x=>x.id===id);return t?t.name:"מורה שאינו פעיל";}
 function zWho(a){return a.teacher_id?zTName(a.teacher_id):a.label;}
 function zHm(m){return pad(Math.floor(m/60))+":"+pad(m%60);}
 function zToday(){const d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());}
 function zDdmm(iso){const p=iso.split("-");return p[2]+"."+p[1];}
-function zAccShort(email){return (email||"").split("@")[0]+"@";}
+// מרינה 02/12/2026: "עם מיילים מלאים". בכל מקום בטאב מוצג המייל המלא, לא רק החלק שלפני ה-@
+function zAccShort(email){return email||"";}
+
+/* ---------- סיסמאות זום (02/12/2026) ----------
+   מרינה: "תוסיפי את כל הססמאות של זום עם מיילים מלאים". המקור: נושן "חשבונות ZOOM".
+   הסיסמאות בטבלה zoom_credentials בסופאבייס, שרק המחוברים מ-allowed_emails יכולים לקרוא (ל-anon אין הרשאה).
+   הן לא נכתבות בקוד הדף, כי הדף פתוח לכל העולם ב-GitHub Pages. מוסתרות עד לחיצה על "הצג". */
+const ZDOTS="••••••••";
+function zCredHtml(email){
+  const c=Z.cred[email], shown=ZSHOWN.has(email), em=esc(email);
+  return `<div class="zcr"><span class="ze">${em}</span><button class="zcp" data-zc="mail" data-em="${em}" title="העתקת המייל">העתק</button></div>`+
+    (c?`<div class="zcr"><span class="zpw" data-em="${em}">${shown?esc(c.password):ZDOTS}</span>`+
+       `<button class="zcp" data-zc="show" data-em="${em}">${shown?"הסתר":"הצג"}</button>`+
+       `<button class="zcp" data-zc="pw" data-em="${em}" title="העתקת הסיסמה">העתק</button></div>`
+      :`<div class="zcr muted" style="font-size:11px">${Z.credErr?"הסיסמה לא נטענה":"אין סיסמה שמורה"}</div>`);
+}
+async function zCopy(text,msg){
+  try{await navigator.clipboard.writeText(text);toast(msg);}
+  catch(e){prompt("להעתקה ידנית (Ctrl+C):",text);}
+}
+function zCredClick(e){
+  const b=e.target.closest("[data-zc]"); if(!b)return;
+  const email=b.dataset.em, c=Z.cred[email];
+  if(b.dataset.zc==="mail") return zCopy(email,"המייל הועתק ✓");
+  if(!c) return;
+  if(b.dataset.zc==="pw") return zCopy(c.password,"הסיסמה הועתקה ✓");
+  if(b.dataset.zc==="show"){
+    const shown=!ZSHOWN.has(email); shown?ZSHOWN.add(email):ZSHOWN.delete(email);
+    document.querySelectorAll("#view-zoom .zpw").forEach(s=>{if(s.dataset.em===email)s.textContent=shown?c.password:ZDOTS;});
+    document.querySelectorAll('#view-zoom [data-zc="show"]').forEach(x=>{if(x.dataset.em===email)x.textContent=shown?"הסתר":"הצג";});
+  }
+}
+// חשבונות שיש להם סיסמה אבל הם לא שורה בטבלת השיבוץ (תומכים, limudim)
+function zDrawExtra(){
+  const el=document.getElementById("zextra"); if(!el)return;
+  if(Z.credErr){el.innerHTML=`<div class="fmuted">⚠️ הסיסמאות לא נטענו: ${esc(Z.credErr)}</div>`;return;}
+  const inTab=new Set(Z.acc.map(a=>a.email));
+  const rows=Object.values(Z.cred).filter(c=>!inTab.has(c.email)).sort((a,b)=>a.sort-b.sort);
+  el.innerHTML=rows.length?`<div class="tblwrap"><table class="zxt"><thead><tr><th>חשבון</th><th>מייל וסיסמה</th><th>הערה</th></tr></thead><tbody>`+
+    rows.map(c=>`<tr><td><b>${esc(c.label)}</b></td><td>${zCredHtml(c.email)}</td><td class="muted">${esc(c.note||"")}</td></tr>`).join("")+
+    `</tbody></table></div>`:'<span class="muted">אין חשבונות נוספים.</span>';
+}
 function zAccLabel(email){const a=Z.acc.find(x=>x.email===email);return a?a.label:email;}
 function zAgo(ts){const m=Math.round((Date.now()-new Date(ts))/60000);
   if(m<2)return "עכשיו"; if(m<60)return "לפני "+m+" דקות"; const h=Math.round(m/60); if(h<24)return "לפני "+h+" שעות";
@@ -931,7 +981,12 @@ async function renderZoom(){
      <div class="sub" style="margin-top:0;margin-bottom:6px">איזה זום יש לכל מורה בכל יום, ושעות השיעורים שלו באותו יום לפי קייטור (השבועיים הקרובים). <span style="color:var(--red);font-weight:700">אין זום</span> = יש שיעורים ביום הזה ולא שובץ זום.</div>
      <div class="tblwrap"><table class="zbt" id="zby"></table></div>
    </div>
+   <div class="card"><h2>חשבונות זום נוספים</h2>
+     <div class="sub" style="margin-top:0;margin-bottom:6px">חשבונות שלא משבצים בהם שיעורים: תומכים ו-limudim. הסיסמאות של החשבונות שבטבלה למעלה מופיעות שם, ליד כל חשבון.</div>
+     <div id="zextra"></div>
+   </div>
    <div class="card"><h2>שינויים אחרונים</h2><div id="zlog" class="zlog"></div></div>`;
+  el.addEventListener("click",zCredClick);
   if(!TEACHERS.length){const{data}=await sb.from("teachers").select("id,name,subjects").eq("active",true).order("name");TEACHERS=data||[];}
   await zLoad();
 }
@@ -943,7 +998,10 @@ async function zLoad(){
     sb.from("zoom_sync_state").select("*").maybeSingle(),
     sb.from("zoom_assign_log").select("*").order("at",{ascending:false}).limit(15)]);
   const bad=r.find(x=>x.error); if(bad){toast("שגיאה בטעינה: "+bad.error.message,true);return;}
-  Z={acc:r[0].data||[],asg:r[1].data||[],les:r[2].data||[],st:r[3].data,log:r[4].data||[]};
+  // הסיסמאות בנפרד: אם הן לא נטענו, הטאב עדיין עובד, ומופיעה הודעה במקום הסיסמה
+  const cr=await sb.from("zoom_credentials").select("email,label,password,note,sort").order("sort");
+  const cred={}; (cr.data||[]).forEach(c=>{cred[c.email]=c;});
+  Z={acc:r[0].data||[],asg:r[1].data||[],les:r[2].data||[],st:r[3].data,log:r[4].data||[],cred,credErr:cr.error?cr.error.message:null};
   zDraw();
 }
 // שיעורים לפי מורה|תאריך. שיעור של היום שכבר נגמר לא נספר: אין טעם להתריע על חפיפה שעברה
@@ -981,7 +1039,7 @@ function zDraw(){
     `<div class="zok">✓ אין חפיפות בשבועיים הקרובים.</div>`;
   const g=document.getElementById("zgrid");
   g.innerHTML=`<thead><tr><th>חשבון זום</th>${ZDAYS.map(d=>`<th>${d}</th>`).join("")}</tr></thead><tbody>`+
-    Z.acc.map(a=>`<tr><td class="zacc" title="${esc(a.email)}"><b>${esc(a.label)}</b><small>${esc(zAccShort(a.email))}</small></td>`+
+    Z.acc.map(a=>`<tr><td class="zacc"><b>${esc(a.label)}</b>${zCredHtml(a.email)}</td>`+
       ZDAYS.map((_,dow)=>{const k=a.email+"|"+dow,inCell=Z.asg.filter(x=>x.email===a.email&&x.dow===dow);
         return `<td class="zcell${badCell[k]?" bad":""}" data-email="${esc(a.email)}" data-dow="${dow}">`+
           inCell.map(x=>{const hrs=x.teacher_id?zHours(x.teacher_id,dow):"";
@@ -991,7 +1049,7 @@ function zDraw(){
   g.querySelectorAll("[data-del]").forEach(b=>b.onclick=e=>{e.stopPropagation();zDel(+b.dataset.del);});
   g.querySelectorAll(".zadd").forEach(b=>b.onclick=()=>zPicker(b.parentElement,null));
   g.querySelectorAll("[data-fix]").forEach(c=>c.onclick=()=>zPicker(c.parentElement,+c.dataset.fix));
-  zDrawBy(); zDrawLog();
+  zDrawBy(); zDrawLog(); zDrawExtra();
 }
 // בחירת מורה בתוך התא. fixId = החלפת שם לא מזוהה במורה מקייטור
 function zPicker(td,fixId){
