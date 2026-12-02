@@ -137,6 +137,33 @@ th:first-child{border-radius:0 8px 0 0}th:last-child{border-radius:8px 0 0 0}
 .amt{white-space:nowrap;font-weight:600;direction:ltr;text-align:right}
 .acts{display:flex;gap:6px;flex-wrap:wrap}
 .warn{background:#FFF7EF;border:1px solid #F0DCC8;border-radius:10px;padding:9px 13px;font-size:12.5px;margin-top:10px;line-height:1.7}
+/* טאב זומים */
+.zt{min-width:820px;table-layout:fixed}
+.zt th:first-child,.zt td:first-child{width:128px}
+.zt td{vertical-align:top;padding:7px 6px}
+.zacc b{display:block;font-size:13px;word-break:break-word}
+.zacc small{display:block;color:#999;font-size:10.5px;direction:ltr;text-align:right;word-break:break-all}
+.zcell{min-width:0}
+.zcell.bad{background:#FFF5F5;box-shadow:inset 0 0 0 1.5px #F3C0C0}
+.zc{display:inline-flex;align-items:center;gap:6px;background:#F0F8F8;border:1px solid #CDEBEA;border-radius:10px;padding:3px 8px;font-size:12px;font-weight:600;margin:2px 0 2px 4px;max-width:100%;line-height:1.25}
+.zc .zn{display:flex;flex-direction:column}
+.zc i{font-style:normal;color:#C24A4A;cursor:pointer;font-weight:800;font-size:11px}
+.zc.bad{background:#FDECEC;border-color:#F3C0C0;color:#9B2C2C}
+.zc.unk{background:#FFF7EF;border:1px dashed #E9B98A;color:#9A5A14;cursor:pointer}
+.zadd{border:1px dashed #CFCFCF;background:#fff;border-radius:999px;min-width:26px;height:22px;cursor:pointer;color:#888;font-weight:800;font-size:13px;margin:2px 0}
+.zadd:hover{border-color:var(--teal);color:var(--teal)}
+.zsel{font-size:12px;padding:4px 6px;width:auto;max-width:170px}
+.zhrs{display:block;font-size:10.5px;color:#999;font-weight:500}
+.zov{background:#FFF5F5;border:1px solid #F3C0C0;border-radius:12px;padding:10px 14px;margin:10px 0 4px}
+.zov b.h{font-family:'Nunito';font-weight:800;color:#B42323;font-size:14px;display:block;margin-bottom:4px}
+.zov div{font-size:12.5px;line-height:1.8}
+.zok{background:#E8F6EA;border:1px solid #BFE3C5;border-radius:12px;padding:9px 14px;margin:10px 0 4px;font-size:13px;color:#1F6E2B;font-weight:600}
+.zbt{min-width:640px}
+.zbt td{font-size:12.5px;padding:6px}
+.zbt .none{color:var(--red);font-weight:700}
+.zbt .acc{font-weight:600;direction:ltr;display:inline-block}
+.zlog{font-size:12.5px;line-height:1.9;color:#555}
+.zlog span{color:#aaa;font-size:11.5px;margin-left:6px}
 @media(max-width:600px){.win-time{width:88px}.win-day{width:96px}.hd h1{font-size:18px}.tt{min-width:420px}.fteacher{padding:10px 9px}}
 </style>
 </head>
@@ -202,6 +229,7 @@ async function renderApp(){
      <button class="tab on" data-v="avail">זמינות מורים</button>
      <button class="tab" data-v="cert">אישורים</button>
      <button class="tab" data-v="supp">תשלומי ספקים</button>
+     <button class="tab" data-v="zoom">זומים</button>
    </div>
 
    <div id="view-avail">
@@ -277,6 +305,7 @@ async function renderApp(){
 
    <div id="view-cert" style="display:none"></div>
    <div id="view-supp" style="display:none"></div>
+   <div id="view-zoom" style="display:none"></div>
   </div>`;
 
   document.getElementById("logout").onclick=async()=>{await sb.auth.signOut();EMAIL="";renderLogin();};
@@ -631,15 +660,17 @@ async function loadNotes(){
 
 /* ---------- אישורים ---------- */
 function setupTabs(){
-  let certInit=false, suppInit=false;
+  let certInit=false, suppInit=false, zoomInit=false;
   document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{
     document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x===b));
     const v=b.dataset.v;
     document.getElementById("view-avail").style.display = v==="avail"?"":"none";
     document.getElementById("view-cert").style.display  = v==="cert"?"":"none";
     document.getElementById("view-supp").style.display  = v==="supp"?"":"none";
+    document.getElementById("view-zoom").style.display  = v==="zoom"?"":"none";
     if(v==="cert" && !certInit){certInit=true;renderCertificates();}
     if(v==="supp" && !suppInit){suppInit=true;renderSuppliers();}
+    if(v==="zoom" && !zoomInit){zoomInit=true;renderZoom();}
     if(history.replaceState) history.replaceState(null,"",v==="avail"?location.pathname:"#"+v);
   });
   const want=(location.hash||"").slice(1);
@@ -868,6 +899,154 @@ async function sMark(key,mark){
 // כשיש שורות "בבדיקה" והטאב פתוח: רענון כל דקה, כדי לראות מתי החשבונית נמצאה
 setInterval(()=>{const v=document.getElementById("view-supp");
   if(v&&v.style.display!=="none"&&!document.hidden&&S_ITEMS.some(i=>sEff(i).st==="checking")) sLoad();},60000);
+
+/* ---------- זומים (02/12/2026) ----------
+   מרינה: "לכל מורה לבחור זום ביום קבוע. אם שני מורים באותו היום בזום אחד זה בסדר, בתנאי שהשיעורים
+   לא חופפים. אם יש חפיפה צריך להתריע". זה מקור האמת לשיבוץ (במקום טבלת הנושן "סתיו 2025"),
+   ומערכת ההקלטות קוראת ממנו. השיעורים (zoom_lessons) נמשכים מקייטור כל חצי שעה מהמק (zoom_sync.py),
+   ושם גם ההתראה לסלאק. כאן החפיפה מחושבת מחדש מיד בכל שינוי. */
+const ZDAYS=["ראשון","שני","שלישי","רביעי","חמישי","שישי"];
+let Z={acc:[],asg:[],les:[],st:null,log:[]};
+function zTName(id){const t=TEACHERS.find(x=>x.id===id);return t?t.name:"מורה שאינו פעיל";}
+function zWho(a){return a.teacher_id?zTName(a.teacher_id):a.label;}
+function zHm(m){return pad(Math.floor(m/60))+":"+pad(m%60);}
+function zToday(){const d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());}
+function zDdmm(iso){const p=iso.split("-");return p[2]+"."+p[1];}
+function zAccShort(email){return (email||"").split("@")[0]+"@";}
+function zAccLabel(email){const a=Z.acc.find(x=>x.email===email);return a?a.label:email;}
+function zAgo(ts){const m=Math.round((Date.now()-new Date(ts))/60000);
+  if(m<2)return "עכשיו"; if(m<60)return "לפני "+m+" דקות"; const h=Math.round(m/60); if(h<24)return "לפני "+h+" שעות";
+  const d=new Date(ts);return "ב-"+pad(d.getDate())+"."+pad(d.getMonth()+1)+" "+pad(d.getHours())+":"+pad(d.getMinutes());}
+
+async function renderZoom(){
+  const el=document.getElementById("view-zoom");
+  el.innerHTML=`<div class="card"><h2>זומים לפי יום</h2>
+     <div class="sub" style="margin-top:0">כל שורה היא חשבון זום. <b>+</b> משבץ מורה ליום, <b>✕</b> מסיר. שני מורים באותו זום באותו יום זה בסדר, כל עוד השיעורים שלהם לא חופפים.
+     חפיפה מסומנת כאן באדום מיד. אם היא לא תוקנה תוך כ-40 דקות, נשלחת הודעה לסלאק (#אדמינסטרציה).</div>
+     <div id="zmeta" class="fmuted" style="margin-top:8px"></div>
+     <div id="zov"></div>
+     <div class="tblwrap"><table class="zt" id="zgrid"></table></div>
+   </div>
+   <div class="card"><h2>לפי מורה</h2>
+     <div class="sub" style="margin-top:0;margin-bottom:6px">איזה זום יש לכל מורה בכל יום, ושעות השיעורים שלו באותו יום לפי קייטור (השבועיים הקרובים). <span style="color:var(--red);font-weight:700">אין זום</span> = יש שיעורים ביום הזה ולא שובץ זום.</div>
+     <div class="tblwrap"><table class="zbt" id="zby"></table></div>
+   </div>
+   <div class="card"><h2>שינויים אחרונים</h2><div id="zlog" class="zlog"></div></div>`;
+  if(!TEACHERS.length){const{data}=await sb.from("teachers").select("id,name,subjects").eq("active",true).order("name");TEACHERS=data||[];}
+  await zLoad();
+}
+async function zLoad(){
+  const r=await Promise.all([
+    sb.from("zoom_accounts").select("*").eq("active",true).order("sort"),
+    sb.from("zoom_assignments").select("*").order("id"),
+    sb.from("zoom_lessons").select("teacher_id,date,dow,from_min,to_min,title").order("date").limit(5000),
+    sb.from("zoom_sync_state").select("*").maybeSingle(),
+    sb.from("zoom_assign_log").select("*").order("at",{ascending:false}).limit(15)]);
+  const bad=r.find(x=>x.error); if(bad){toast("שגיאה בטעינה: "+bad.error.message,true);return;}
+  Z={acc:r[0].data||[],asg:r[1].data||[],les:r[2].data||[],st:r[3].data,log:r[4].data||[]};
+  zDraw();
+}
+// שיעורים לפי מורה|תאריך. שיעור של היום שכבר נגמר לא נספר: אין טעם להתריע על חפיפה שעברה
+function zLessonsBy(){const t=zToday(),d=new Date(),nm=d.getHours()*60+d.getMinutes(),m={};
+  Z.les.forEach(l=>{if(l.date===t&&l.to_min<=nm)return;(m[l.teacher_id+"|"+l.date]=m[l.teacher_id+"|"+l.date]||[]).push(l);});return m;}
+// [{email,dow,date,ta,tb,pairs}]: שני מורים שונים, אותו זום, אותו תאריך, שיעורים חופפים. אותו חישוב כמו zoom_sync.py
+function zOverlaps(asg){
+  const by=zLessonsBy(),dates=[...new Set(Z.les.map(l=>l.date))].sort(),cell={},out=[];
+  asg.forEach(x=>{if(x.teacher_id){const k=x.email+"|"+x.dow;(cell[k]=cell[k]||new Set()).add(x.teacher_id);}});
+  dates.forEach(date=>{const dow=new Date(date+"T12:00:00").getDay();
+    Object.entries(cell).forEach(([k,set])=>{const i0=k.lastIndexOf("|"),email=k.slice(0,i0),d=+k.slice(i0+1);
+      if(d!==dow||set.size<2)return; const ts=[...set].sort();
+      for(let i=0;i<ts.length;i++)for(let j=i+1;j<ts.length;j++){const pairs=[];
+        (by[ts[i]+"|"+date]||[]).forEach(a=>(by[ts[j]+"|"+date]||[]).forEach(b=>{if(a.from_min<b.to_min&&b.from_min<a.to_min)pairs.push([a,b]);}));
+        pairs.sort((p,q)=>p[0].from_min-q[0].from_min||p[1].from_min-q[1].from_min);
+        if(pairs.length)out.push({email,dow,date,ta:ts[i],tb:ts[j],pairs});}});});
+  return out;}
+function zOvText(o){return `<b>${esc(zAccShort(o.email))} · יום ${ZDAYS[o.dow]} ${zDdmm(o.date)}: ${esc(zTName(o.ta))} ו${esc(zTName(o.tb))}</b>`+
+  o.pairs.map(([a,b])=>`<div style="padding-right:12px">• ${zHm(a.from_min)}-${zHm(a.to_min)} ${esc(a.title||"שיעור")} <span class="muted">(${esc(zTName(o.ta).split(" ")[0])})</span> מול ${zHm(b.from_min)}-${zHm(b.to_min)} ${esc(b.title||"שיעור")} <span class="muted">(${esc(zTName(o.tb).split(" ")[0])})</span></div>`).join("");}
+// שעות השיעורים של מורה ביום בשבוע, בפעם הקרובה שיש לו שיעורים ביום הזה
+function zHours(tid,dow){const ls=Z.les.filter(l=>l.teacher_id===tid&&l.dow===dow);if(!ls.length)return "";
+  const d=ls.map(l=>l.date).sort()[0],x=ls.filter(l=>l.date===d);
+  return zHm(Math.min(...x.map(l=>l.from_min)))+"-"+zHm(Math.max(...x.map(l=>l.to_min)));}
+
+function zDraw(){
+  const ov=zOverlaps(Z.asg),badCell={},badT={};
+  ov.forEach(o=>{badCell[o.email+"|"+o.dow]=1;badT[o.email+"|"+o.dow+"|"+o.ta]=1;badT[o.email+"|"+o.dow+"|"+o.tb]=1;});
+  const st=Z.st,fresh=st&&st.last_ok&&(Date.now()-new Date(st.last_ok)<2*3600e3);
+  document.getElementById("zmeta").innerHTML=(fresh?"":"⚠️ ")+(st&&st.last_ok?
+    `שעות השיעורים מקייטור עודכנו ${esc(zAgo(st.last_ok))} (${zDdmm(st.lessons_from)} עד ${zDdmm(st.lessons_to)}).`:"שעות השיעורים עוד לא נמשכו מקייטור.")+
+    (fresh?"":" <b>בדיקת החפיפות לא מעודכנת</b>, כנראה המק כבוי. מה שמוצג כאן עלול לפספס שיעור שהוזז.");
+  document.getElementById("zov").innerHTML=ov.length?
+    `<div class="zov"><b class="h">⚠️ ${ov.length===1?"חפיפה אחת":ov.length+" חפיפות"} בשבועיים הקרובים</b>${ov.map(o=>`<div style="margin-top:6px">${zOvText(o)}</div>`).join("")}
+     <div style="color:#8a5a5a;margin-top:4px">לתקן: להעביר אחד מהמורים לזום אחר באותו יום.</div></div>`:
+    `<div class="zok">✓ אין חפיפות בשבועיים הקרובים.</div>`;
+  const g=document.getElementById("zgrid");
+  g.innerHTML=`<thead><tr><th>חשבון זום</th>${ZDAYS.map(d=>`<th>${d}</th>`).join("")}</tr></thead><tbody>`+
+    Z.acc.map(a=>`<tr><td class="zacc" title="${esc(a.email)}"><b>${esc(a.label)}</b><small>${esc(zAccShort(a.email))}</small></td>`+
+      ZDAYS.map((_,dow)=>{const k=a.email+"|"+dow,inCell=Z.asg.filter(x=>x.email===a.email&&x.dow===dow);
+        return `<td class="zcell${badCell[k]?" bad":""}" data-email="${esc(a.email)}" data-dow="${dow}">`+
+          inCell.map(x=>{const hrs=x.teacher_id?zHours(x.teacher_id,dow):"";
+            if(!x.teacher_id) return `<span class="zc unk" data-fix="${x.id}" title="שם מהנושן שלא זוהה בוודאות, או מי שאינו בקייטור. לחיצה: לבחור מורה מקייטור. אין בדיקת חפיפה למי שאינו בקייטור.">${esc(x.label)} ?<i data-del="${x.id}">✕</i></span>`;
+            return `<span class="zc${badT[k+"|"+x.teacher_id]?" bad":""}" title="${esc(zTName(x.teacher_id))}${hrs?" · שיעורים "+hrs:" · אין שיעורים ביום הזה בשבועיים הקרובים"}"><span class="zn">${esc(zTName(x.teacher_id))}${hrs?`<span class="zhrs">${hrs}</span>`:""}</span><i data-del="${x.id}">✕</i></span>`;}).join("")+
+          `<button class="zadd" title="לשבץ מורה">+</button></td>`;}).join("")+`</tr>`).join("")+`</tbody>`;
+  g.querySelectorAll("[data-del]").forEach(b=>b.onclick=e=>{e.stopPropagation();zDel(+b.dataset.del);});
+  g.querySelectorAll(".zadd").forEach(b=>b.onclick=()=>zPicker(b.parentElement,null));
+  g.querySelectorAll("[data-fix]").forEach(c=>c.onclick=()=>zPicker(c.parentElement,+c.dataset.fix));
+  zDrawBy(); zDrawLog();
+}
+// בחירת מורה בתוך התא. fixId = החלפת שם לא מזוהה במורה מקייטור
+function zPicker(td,fixId){
+  const email=td.dataset.email,dow=+td.dataset.dow,have=new Set(Z.asg.filter(x=>x.email===email&&x.dow===dow&&x.teacher_id).map(x=>x.teacher_id));
+  const sel=document.createElement("select");sel.className="zsel";
+  sel.innerHTML=`<option value="">${fixId?"מי זה?":"בחרו מורה"}</option>`+
+    TEACHERS.filter(t=>!have.has(t.id)).map(t=>`<option value="${t.id}">${esc(t.name)}${zHours(t.id,dow)?" · "+zHours(t.id,dow):""}</option>`).join("")+
+    (fixId?"":`<option value="__other">שם אחר (לא בקייטור)...</option>`);
+  td.querySelector(".zadd").replaceWith(sel);sel.focus();
+  sel.onchange=()=>{const v=sel.value;if(!v)return;
+    if(v==="__other"){const n=(prompt("שם (מי שאינו בקייטור, למשל מורה חיצוני):")||"").trim();if(!n){zDraw();return;}zAdd(email,dow,null,n,null);}
+    else zAdd(email,dow,v,null,fixId);};
+  sel.onblur=()=>setTimeout(()=>{if(document.body.contains(sel))zDraw();},200);
+}
+async function zAdd(email,dow,tid,label,fixId){
+  if(tid){
+    const after=Z.asg.filter(x=>x.id!==fixId).concat([{email,dow,teacher_id:tid}]);
+    const mine=zOverlaps(after).filter(o=>o.email===email&&o.dow===dow&&(o.ta===tid||o.tb===tid));
+    if(mine.length&&!confirm("⚠️ חפיפה: "+zTName(tid)+" ומורה אחר באותו זום ("+zAccShort(email)+") ביום "+ZDAYS[dow]+" עם שיעורים בשעות חופפות:\n\n"+
+        mine.map(o=>zDdmm(o.date)+": "+o.pairs.map(([a,b])=>zTName(o.ta)+" "+zHm(a.from_min)+"-"+zHm(a.to_min)+" מול "+zTName(o.tb)+" "+zHm(b.from_min)+"-"+zHm(b.to_min)).join(", ")).join("\n")+
+        "\n\nלשבץ בכל זאת? (יסומן באדום, ואם לא יתוקן תצא הודעה לסלאק)")){zDraw();return;}
+    const other=Z.asg.filter(x=>x.teacher_id===tid&&x.dow===dow&&x.email!==email);
+    if(other.length&&!confirm(zTName(tid)+" כבר משובץ/ת ביום "+ZDAYS[dow]+" בזום "+other.map(x=>zAccShort(x.email)).join(", ")+". לשבץ גם ב-"+zAccShort(email)+"?")){zDraw();return;}
+  }
+  const r=await sb.from("zoom_assignments").insert({email,dow,teacher_id:tid,label,created_by:EMAIL});
+  if(r.error){toast(r.error.code==="23505"?"כבר משובץ/ת שם":"שגיאה: "+r.error.message,true);await zLoad();return;}
+  if(fixId){const d=await sb.from("zoom_assignments").delete().eq("id",fixId);if(d.error)toast("שובץ, אבל השם הישן לא נמחק: "+d.error.message,true);}
+  toast("נשמר ✓");await zLoad();
+}
+async function zDel(id){
+  const x=Z.asg.find(a=>a.id===id);if(!x)return;
+  if(!confirm("להסיר את "+zWho(x)+" מזום "+zAccShort(x.email)+" ביום "+ZDAYS[x.dow]+"?"))return;
+  const r=await sb.from("zoom_assignments").delete().eq("id",id);
+  if(r.error){toast("שגיאה: "+r.error.message,true);return;}
+  toast("הוסר");await zLoad();
+}
+function zDrawBy(){
+  const rows=TEACHERS.map(t=>{const cells=ZDAYS.map((_,dow)=>{const acc=Z.asg.filter(x=>x.teacher_id===t.id&&x.dow===dow).map(x=>zAccShort(x.email)),hrs=zHours(t.id,dow);
+        if(acc.length)return `<td><span class="acc">${esc(acc.join(" + "))}</span>${hrs?`<span class="zhrs">${hrs}</span>`:""}</td>`;
+        return hrs?`<td><span class="none">אין זום</span><span class="zhrs">${hrs}</span></td>`:"<td></td>";});
+      const any=Z.asg.some(x=>x.teacher_id===t.id)||Z.les.some(l=>l.teacher_id===t.id);
+      return any?`<tr><td><b>${esc(t.name)}</b></td>${cells.join("")}</tr>`:"";}).join("");
+  const unk=[...new Set(Z.asg.filter(x=>!x.teacher_id).map(x=>x.label))];
+  document.getElementById("zby").innerHTML=`<thead><tr><th>מורה</th>${ZDAYS.map(d=>`<th>${d}</th>`).join("")}</tr></thead><tbody>${rows}</tbody>`+
+    (unk.length?`<tfoot><tr><td colspan="7" class="muted" style="font-size:12px">לא בקייטור או לא זוהו בוודאות (אין עליהם בדיקת חפיפה): ${unk.map(esc).join(", ")}. לחיצה על השם בטבלה למעלה מאפשרת לבחור מורה מקייטור.</td></tr></tfoot>`:"");
+}
+function zDrawLog(){
+  const el=document.getElementById("zlog");
+  if(!Z.log.length){el.innerHTML='<span class="muted">עוד אין שינויים.</span>';return;}
+  el.innerHTML=Z.log.map(l=>{const d=new Date(l.at),who=l.teacher_id?zTName(l.teacher_id):l.label,by=(l.by_email||"").split("@")[0];
+    return `<div><span>${pad(d.getDate())}.${pad(d.getMonth()+1)} ${pad(d.getHours())}:${pad(d.getMinutes())}</span>${esc(by==="notion-import"?"ייבוא מהנושן":by)}: ${l.action==="add"?"שיבץ/ה":"הסיר/ה"} את ${esc(who)} ${l.action==="add"?"בזום":"מזום"} ${esc(zAccShort(l.email))} ביום ${ZDAYS[l.dow]||l.dow}</div>`;}).join("");
+}
+// כשהטאב פתוח וחוזרים אליו: לטעון מחדש (מישהי אחרת אולי שינתה בינתיים)
+document.addEventListener("visibilitychange",()=>{const v=document.getElementById("view-zoom");
+  if(!document.hidden&&v&&v.style.display!=="none"&&!v.querySelector(".zsel"))zLoad();});
 
 /* ---------- גרסה חדשה של הדף: לא להישאר על עותק ישן מהדפדפן ----------
    02/12/2026: דריה עבדה יומיים על גרסה מלפני 30/11, כי הדפדפן שלה טען את הדף מהזיכרון.
