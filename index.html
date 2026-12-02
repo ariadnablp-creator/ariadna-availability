@@ -985,7 +985,7 @@ async function renderZoom(){
   const el=document.getElementById("view-zoom");
   el.innerHTML=`<div class="card"><h2>זומים לפי יום</h2>
      <div class="sub" style="margin-top:0">כל שורה היא חשבון זום. <b>+</b> משבץ מורה ליום, <b>✕</b> מסיר. שני מורים באותו זום באותו יום זה בסדר, כל עוד השיעורים שלהם לא חופפים.
-     חפיפה מסומנת כאן באדום מיד. אם היא לא תוקנה תוך כ-40 דקות, נשלחת הודעה לסלאק (#אדמינסטרציה).</div>
+     חפיפה מסומנת כאן באדום מיד. אם היא לא תוקנה תוך כ-40 דקות, נשלחת הודעה לסלאק (#אדמינסטרציה). מערכת ההקלטות לוקחת את השיבוץ מכאן.</div>
      <div id="zmeta" class="fmuted" style="margin-top:8px"></div>
      <div id="zov"></div>
      <div class="tblwrap"><table class="zt" id="zgrid"></table></div>
@@ -1048,7 +1048,7 @@ function zDraw(){
   const st=Z.st,fresh=st&&st.last_ok&&(Date.now()-new Date(st.last_ok)<2*3600e3);
   document.getElementById("zmeta").innerHTML=(fresh?"":"⚠️ ")+(st&&st.last_ok?
     `שעות השיעורים מקייטור עודכנו ${esc(zAgo(st.last_ok))} (${zDdmm(st.lessons_from)} עד ${zDdmm(st.lessons_to)}).`:"שעות השיעורים עוד לא נמשכו מקייטור.")+
-    (fresh?"":" <b>בדיקת החפיפות לא מעודכנת</b>, כנראה המק כבוי. מה שמוצג כאן עלול לפספס שיעור שהוזז.");
+    (fresh?"":" <b>בדיקת החפיפות לא רצה יותר משעתיים</b> (הבדיקה בענן, ומרינה מקבלת על זה התראה). מה שמוצג כאן עלול לפספס שיעור שהוזז.");
   document.getElementById("zov").innerHTML=ov.length?
     `<div class="zov"><b class="h">⚠️ ${ov.length===1?"חפיפה אחת":ov.length+" חפיפות"} בשבועיים הקרובים</b>${ov.map(o=>`<div style="margin-top:6px">${zOvText(o)}</div>`).join("")}
      <div style="color:#8a5a5a;margin-top:4px">לתקן: להעביר אחד מהמורים לזום אחר באותו יום.</div></div>`:
